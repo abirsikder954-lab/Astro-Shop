@@ -1,0 +1,35 @@
+
+name: Extract ASTRO SHOP ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project into repository root
+        run: |
+          test -f ASTRO-SHOP.zip
+          mkdir -p /tmp/astro-shop-source
+          unzip -q ASTRO-SHOP.zip -d /tmp/astro-shop-source
+          test -d /tmp/astro-shop-source/ASTRO-SHOP
+          cp -a /tmp/astro-shop-source/ASTRO-SHOP/. .
+          rm ASTRO-SHOP.zip
+
+      - name: Commit extracted project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Add ASTRO SHOP project files"
+            git push
+          fi
