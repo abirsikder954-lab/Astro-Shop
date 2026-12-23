@@ -1,2 +1,0 @@
-"""Aiogram bot package."""
-
