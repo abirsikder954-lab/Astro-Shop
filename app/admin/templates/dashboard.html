@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>📊 Dashboard</h1>
+<div class="grid">
+  <section class="panel"><div class="muted">👥 Users</div><div class="metric">{{ user_counts.total_users }}</div></section>
+  <section class="panel"><div class="muted">💰 Revenue</div><div class="metric">{{ order_counts.revenue }} {{ settings.currency }}</div></section>
+  <section class="panel"><div class="muted">📦 Products</div><div class="metric">{{ product_counts.active_products }}</div></section>
+  <section class="panel"><div class="muted">📊 Orders</div><div class="metric">{{ order_counts.total_orders }}</div></section>
+  <section class="panel"><div class="muted">💰 Total Add Balance</div><div class="metric">{{ deposit_counts.approved_total }} {{ settings.currency }}</div></section>
+  <section class="panel"><div class="muted">📈 Today Add Balance</div><div class="metric">{{ deposit_counts.approved_today }} {{ settings.currency }}</div></section>
+  <section class="panel"><div class="muted">⏳ Pending Add Balance</div><div class="metric">{{ deposit_counts.pending_deposits }}</div></section>
+  <section class="panel"><div class="muted">✅ Approved Add Balance</div><div class="metric">{{ deposit_counts.approved_deposits }}</div></section>
+  <section class="panel"><div class="muted">🎁 Coupons</div><div class="metric">{{ coupon_counts.active_coupons }}</div></section>
+  <section class="panel"><div class="muted">🤝 Referrals</div><div class="metric">{{ referral_counts.valid_referrals }}</div></section>
+  <section class="panel"><div class="muted">📦 Stock Available</div><div class="metric">{{ product_counts.available_stock }}</div></section>
+  <section class="panel"><div class="muted">🎧 Pending Tickets</div><div class="metric">{{ ticket_counts.pending_tickets }}</div></section>
+  <section class="panel"><div class="muted">🎡 Spins Today</div><div class="metric">{{ spin_counts.spins_today }}</div></section>
+</div>
+<section class="panel">
+  <h2>📈 Daily Statistics</h2>
+  <table>
+    <thead><tr><th>Day</th><th>Orders</th><th>Revenue</th></tr></thead>
+    <tbody>
+      {% for row in daily_rows %}
+      <tr><td>{{ row.day }}</td><td>{{ row.orders }}</td><td>{{ row.revenue }} {{ settings.currency }}</td></tr>
+      {% else %}
+      <tr><td colspan="3">No order data yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+<section class="panel">
+  <h2>⚠️ Low Stock Alert</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Product</th><th>Stock</th><th>Threshold</th></tr></thead>
+    <tbody>
+      {% for item in low_stock %}
+      <tr><td>{{ item.id }}</td><td>{{ item.name }}</td><td>{{ item.stock_count }}</td><td>{{ item.low_stock_threshold }}</td></tr>
+      {% else %}
+      <tr><td colspan="4">No low stock products.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

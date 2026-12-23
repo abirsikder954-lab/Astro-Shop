@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Products{% endblock %}
+{% block content %}
+<h1>📦 Products</h1>
+<div class="grid">
+  <section class="panel">
+    <h2>➕ Add Category</h2>
+    <form method="post" action="/admin/categories" class="row">
+      <label>Name<input name="name" required></label>
+      <label>Slug<input name="slug" placeholder="Auto generated if empty"></label>
+      <label>Description<input name="description"></label>
+      <button>➕ Add Category</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>➕ Add Product</h2>
+    <form method="post" action="/admin/products" class="row">
+      <label>Category<select name="category_id"><option value="">General</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+      <label>Name<input name="name" required></label>
+      <label>Slug<input name="slug" placeholder="Auto generated if empty"></label>
+      <label>Product Image URL<input name="image_url" placeholder="https://example.com/product.jpg"></label>
+      <label>Price<input name="price" required></label>
+      <label>Duration Days
+        <input name="duration_days" type="number" min="1" value="30" list="duration-options">
+        <datalist id="duration-options">
+          <option value="1" label="1 Day"></option>
+          <option value="3" label="3 Days"></option>
+          <option value="7" label="7 Days"></option>
+          <option value="15" label="15 Days"></option>
+          <option value="30" label="30 Days"></option>
+          <option value="60" label="60 Days"></option>
+          <option value="90" label="90 Days"></option>
+        </datalist>
+      </label>
+      <label>Low Stock<input name="low_stock_threshold" type="number" min="0" value="3"></label>
+      <label>Description<textarea name="description" required></textarea></label>
+      <button>➕ Add Product</button>
+    </form>
+  </section>
+</div>
+<section class="panel">
+  <h2>📂 Categories</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Slug</th><th>Active</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for category in categories %}
+      <tr>
+        <td>{{ category.id }}</td>
+        <td>{{ category.name }}</td>
+        <td><code>{{ category.slug }}</code></td>
+        <td>{{ category.is_active }}</td>
+        <td>
+          <form class="inline" method="post" action="/admin/categories/{{ category.id }}/delete" onsubmit="return confirm('Disable this category? Products will remain available under General if category is hidden.');">
+            <button class="danger">🗑 Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">No categories yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+<section class="panel">
+  <h2>⚠️ Low Stock</h2>
+  <table>
+    <tbody>{% for item in low_stock %}<tr><td>{{ item.name }}</td><td>{{ item.stock_count }}</td><td>Threshold {{ item.low_stock_threshold }}</td></tr>{% else %}<tr><td>No low stock products.</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+<section class="panel">
+  <h2>📦 Catalog</h2>
+  <form method="get" action="/admin/products" class="row">
+    <label>Search Product<input name="q" value="{{ q or '' }}" placeholder="Name or slug"></label>
+    <button>🔎 Search</button>
+  </form>
+  <table>
+    <thead><tr><th>ID</th><th>Product</th><th>Image</th><th>Price</th><th>Duration</th><th>Stock</th><th>Active</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for product in products %}
+      <tr>
+        <td>{{ product.id }}</td>
+        <td>{{ product.name }}<br><span class="muted">{{ product.category_name or "No category" }}</span></td>
+        <td>{% if product.image_url %}<a href="{{ product.image_url }}" target="_blank">View image</a>{% else %}<span class="muted">No image</span>{% endif %}</td>
+        <td>{{ product.price }}</td>
+        <td>{{ product.duration_days }} day{% if product.duration_days != 1 %}s{% endif %}</td>
+        <td>{{ product.stock_count }}</td>
+        <td>{{ product.is_active }}</td>
+        <td>
+          <div class="actions">
+            <a class="button" href="/admin/products/{{ product.id }}">Manage Product</a>
+            <a class="button secondary" href="/admin/products/{{ product.id }}/stock-items">Legacy Keys View</a>
+          </div>
+          <details>
+            <summary>Edit</summary>
+            <form method="post" action="/admin/products/{{ product.id }}/edit" class="row">
+              <label>Category<select name="category_id"><option value="" {% if not product.category_id %}selected{% endif %}>General</option>{% for c in categories %}<option value="{{ c.id }}" {% if c.id == product.category_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+              <label>Name<input name="name" value="{{ product.name }}" required></label>
+              <label>Slug<input name="slug" value="{{ product.slug }}"></label>
+              <label>Product Image URL<input name="image_url" value="{{ product.image_url or '' }}"></label>
+              <label>Price<input name="price" value="{{ product.price }}" required></label>
+              <label>Duration Days<input name="duration_days" type="number" min="1" value="{{ product.duration_days }}"></label>
+              <label>Low Stock<input name="low_stock_threshold" type="number" min="0" value="{{ product.low_stock_threshold }}"></label>
+              <label>Active<select name="is_active"><option value="true" {% if product.is_active %}selected{% endif %}>true</option><option value="false" {% if not product.is_active %}selected{% endif %}>false</option></select></label>
+              <label>Description<textarea name="description">{{ product.description }}</textarea></label>
+              <button>✅ Save</button>
+            </form>
+          </details>
+          <details>
+            <summary>Add Stock</summary>
+            <form method="post" action="/admin/products/{{ product.id }}/stock">
+              <textarea name="stock" placeholder="One delivery item per line"></textarea>
+              <button>📥 Add Stock</button>
+            </form>
+          </details>
+          <form class="inline" method="post" action="/admin/products/{{ product.id }}/delete" onsubmit="return confirm('Disable this product? It will be hidden from users.');"><button class="danger">🔴 Disable</button></form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8">No products yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if pages > 1 %}
+  <div class="actions">
+    {% if page > 1 %}<a class="button secondary" href="/admin/products?q={{ q|urlencode }}&page={{ page - 1 }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="button secondary" href="/admin/products?q={{ q|urlencode }}&page={{ page + 1 }}">Next</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

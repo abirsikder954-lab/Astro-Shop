@@ -1,0 +1,2 @@
+"""FastAPI admin panel package."""
+

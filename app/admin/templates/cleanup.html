@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Payment Cleanup{% endblock %}
+{% block content %}
+<h1>🧹 Payment / TXID Cleanup</h1>
+{% if message %}
+<section class="panel" style="border-color:#99d5c9;background:#eefcf8;color:#065f46">{{ message }}</section>
+{% endif %}
+
+<section class="panel">
+  <h2>🔎 Preview Cleanup</h2>
+  <p class="muted">Safe mode only targets rejected, cancelled, failed, and abandoned records older than the selected age. Approved payments and completed orders are protected.</p>
+  <form method="get" action="/admin/cleanup" class="row">
+    <label>Status
+      <select name="status_filter">
+        <option value="" {% if not status_filter %}selected{% endif %}>Safe statuses</option>
+        {% for status in ["rejected", "cancelled", "failed", "abandoned", "pending_payment", "awaiting_payment", "unpaid", "pending"] %}
+        <option value="{{ status }}" {% if status_filter == status %}selected{% endif %}>{{ status }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Payment Method<input name="method" value="{{ method }}" placeholder="bKash / Binance Pay"></label>
+    <label>Transaction ID<input name="transaction_id" value="{{ transaction_id }}" placeholder="Exact TXID"></label>
+    <label>Telegram ID<input name="user_id" value="{{ user_id }}" placeholder="User Telegram ID"></label>
+    <label>Purpose
+      <select name="purpose">
+        <option value="" {% if not purpose %}selected{% endif %}>Any</option>
+        <option value="balance" {% if purpose == "balance" %}selected{% endif %}>Add Balance</option>
+        <option value="order" {% if purpose == "order" %}selected{% endif %}>Order</option>
+      </select>
+    </label>
+    <label>Older Than Days<input name="older_than_days" value="{{ older_than_days }}" type="number" min="1"></label>
+    <button>🔎 Preview</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>📊 Dry-Run Result</h2>
+  <div class="grid">
+    <section class="panel"><div class="muted">Payment Records</div><div class="metric">{{ preview.topup_total }}</div></section>
+    <section class="panel"><div class="muted">Orders</div><div class="metric">{{ preview.order_total }}</div></section>
+  </div>
+  <div class="grid">
+    <section>
+      <h2>💳 Payment Status Summary</h2>
+      <table>
+        <thead><tr><th>Status</th><th>Count</th></tr></thead>
+        <tbody>
+          {% for row in preview.topups %}
+          <tr><td>{{ row.status }}</td><td>{{ row.count }}</td></tr>
+          {% else %}
+          <tr><td colspan="2">No matching payment records.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <h2>🧾 Order Status Summary</h2>
+      <table>
+        <thead><tr><th>Status</th><th>Count</th></tr></thead>
+        <tbody>
+          {% for row in preview.orders %}
+          <tr><td>{{ row.status }}</td><td>{{ row.count }}</td></tr>
+          {% else %}
+          <tr><td colspan="2">No matching orders.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>🧹 Soft Delete Matching Records</h2>
+  <form method="post" action="/admin/cleanup" class="row" onsubmit="return confirm('Are you sure? This will soft-delete selected old payment/order records.');">
+    <input type="hidden" name="status_filter" value="{{ status_filter }}">
+    <input type="hidden" name="method" value="{{ method }}">
+    <input type="hidden" name="transaction_id" value="{{ transaction_id }}">
+    <input type="hidden" name="user_id" value="{{ user_id }}">
+    <input type="hidden" name="purpose" value="{{ purpose }}">
+    <input type="hidden" name="older_than_days" value="{{ older_than_days }}">
+    <label>Cleanup Reason<input name="cleanup_reason" value="Admin cleanup"></label>
+    <label class="muted"><input type="checkbox" name="confirm" value="yes" style="width:auto"> I understand this will hide old safe records from normal views.</label>
+    <button class="danger">🗑 Soft Delete Previewed Records</button>
+  </form>
+</section>
+{% endblock %}

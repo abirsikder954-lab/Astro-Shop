@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>⚙️ Settings</h1>
+
+<section class="panel">
+  <h2>🎨 ASTRO SHOP Branding & Emoji Studio</h2>
+  <p class="muted">Edit the welcome message and main menu button labels here. Normal Unicode emoji can be pasted anywhere. For Telegram Premium custom emoji in messages, paste Telegram HTML markup such as &lt;tg-emoji emoji-id="YOUR_EMOJI_ID"&gt;⭐&lt;/tg-emoji&gt;. Keep the {username} placeholder to show each customer's name.</p>
+  <form method="post" action="/admin/settings" class="row">
+    <input type="hidden" name="key" value="store.welcome_text">
+    <input type="hidden" name="description" value="Custom Telegram bot welcome message; supports Telegram HTML and custom emoji entities">
+    <label>🏪 Welcome Message<textarea name="value" rows="12" required>{{ current["store.welcome_text"] }}</textarea></label>
+    <button>✅ Save Welcome Design</button>
+  </form>
+  <h3>🔘 Main Menu Button Labels</h3>
+  <p class="muted">Use normal emoji and text. Telegram inline keyboard buttons do not support Premium custom-emoji entities, so Premium emoji markup is supported in messages, not button labels.</p>
+  <div class="grid">
+    {% for key, label in [
+      ("bot.button.shop", "Shop Now"), ("bot.button.orders", "My Orders"),
+      ("bot.button.profile", "Profile"), ("bot.button.balance", "Add Balance"),
+      ("bot.button.referral", "Referral"), ("bot.button.spin", "Lucky Spin"),
+      ("bot.button.support", "Support Center"), ("bot.button.about", "About"),
+      ("bot.button.reseller", "Reseller Dashboard")
+    ] %}
+    <form method="post" action="/admin/settings">
+      <input type="hidden" name="key" value="{{ key }}">
+      <input type="hidden" name="description" value="Telegram main menu button label">
+      <label>{{ label }}<input name="value" value="{{ current[key] }}" maxlength="64" required></label>
+      <button>💾 Save</button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>🚧 Maintenance Mode</h2>
+  <p class="muted">When enabled, normal Telegram users are blocked from store and payment actions. Admin and owner access remains available.</p>
+  <form method="post" action="/admin/settings/maintenance" class="row">
+    <label>Current Status
+      <select name="enabled">
+        <option value="false" {% if not maintenance_enabled %}selected{% endif %}>OFF</option>
+        <option value="true" {% if maintenance_enabled %}selected{% endif %}>ON</option>
+      </select>
+    </label>
+    <button>✅ Save Maintenance Mode</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>⭐ Telegram Stars Pay Settings</h2>
+  <p class="muted">Automatic product delivery and Add Balance credit. Existing manual methods remain admin-reviewed.</p>
+  <form method="post" action="/admin/settings/telegram-stars" class="row">
+    <label>⭐ Status
+      <select name="enabled">
+        <option value="false" {% if not stars.enabled %}selected{% endif %}>Disabled</option>
+        <option value="true" {% if stars.enabled %}selected{% endif %}>Enabled</option>
+      </select>
+    </label>
+    <label>⭐ Stars per $1<input type="number" name="per_usd" min="0.0001" step="0.0001" value="{{ stars.per_usd }}" required></label>
+    <label>📐 Rounding
+      <select name="rounding_mode">
+        {% for mode in ["ceil", "round", "floor"] %}
+        <option value="{{ mode }}" {% if stars.rounding_mode == mode %}selected{% endif %}>{{ mode|title }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Minimum Stars<input type="number" name="min_amount" min="1" step="1" value="{{ stars.min_amount }}" required></label>
+    <label>📝 Instruction Text<textarea name="instruction_text">{{ stars.instruction_text }}</textarea></label>
+    <button>✅ Save Stars Settings</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>🚀 Store Pages</h2>
+  <form method="post" action="/admin/settings" class="row">
+    <input type="hidden" name="key" value="store.about_text">
+    <label>ℹ️ About Text<textarea name="value" required>{{ current["store.about_text"] }}</textarea></label>
+    <input type="hidden" name="description" value="Bot About page text">
+    <button>✅ Save About</button>
+  </form>
+  <form method="post" action="/admin/settings" class="row">
+    <input type="hidden" name="key" value="store.support_text">
+    <label>📞 Support Text<textarea name="value" required>{{ current["store.support_text"] }}</textarea></label>
+    <input type="hidden" name="description" value="Bot Support page text">
+    <button>✅ Save Support</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>🤝 Referral Rules</h2>
+  <div class="grid">
+    <form method="post" action="/admin/settings">
+      <input type="hidden" name="key" value="referral.bonus">
+      <input type="hidden" name="description" value="Referral bonus amount">
+      <label>🎁 Referral Bonus<input name="value" value="{{ current['referral.bonus'] }}" required></label>
+      <button>✅ Save Bonus</button>
+    </form>
+  </div>
+  <form method="post" action="/admin/settings" class="row">
+    <input type="hidden" name="key" value="referral.rules">
+    <label>📌 Referral Rules<textarea name="value" required>{{ current["referral.rules"] }}</textarea></label>
+    <input type="hidden" name="description" value="Referral program rules shown to users">
+    <button>✅ Save Rules</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>💳 Bot Messages → Payment Messages</h2>
+  <p class="muted">Supported variables: {order_id}, {amount}, {currency}, {method}, {transaction_id}, {balance}, {product}, {duration}, {address}, {exchange_rate}, {instruction}</p>
+  <form method="post" action="/admin/settings" class="row">
+    <input type="hidden" name="key" value="bot.payment.screenshot_required">
+    <input type="hidden" name="description" value="Require screenshot upload before payment request submission">
+    <label>📸 Screenshot Requirement
+      <select name="value">
+        <option value="false" {% if current["bot.payment.screenshot_required"] in [false, "false", "False", "0", 0] %}selected{% endif %}>Optional</option>
+        <option value="true" {% if current["bot.payment.screenshot_required"] in [true, "true", "True", "1", 1] %}selected{% endif %}>Required</option>
+      </select>
+    </label>
+    <button>✅ Save Screenshot Setting</button>
+  </form>
+
+  {% for key, label in [
+    ("bot.payment.deposit_instruction_text", "Deposit instruction text"),
+    ("bot.payment.direct_instruction_text", "Direct purchase instruction text"),
+    ("bot.payment.enter_txid_text", "Enter Pay Order ID / waiting text"),
+    ("bot.payment.proof_text", "Payment proof choice text"),
+    ("bot.payment.upload_screenshot_text", "Upload screenshot text"),
+    ("bot.payment.deposit_submitted_text", "Add Balance submitted text"),
+    ("bot.payment.direct_pending_text", "Direct payment pending text")
+  ] %}
+  <details>
+    <summary>{{ label }}</summary>
+    <form method="post" action="/admin/settings" class="row">
+      <input type="hidden" name="key" value="{{ key }}">
+      <input type="hidden" name="description" value="{{ label }}">
+      <label>{{ label }}<textarea name="value">{{ current[key] }}</textarea></label>
+      <div>
+        <div class="muted">Live Preview</div>
+        <pre style="white-space:pre-wrap;background:#eef2f7;border-radius:6px;padding:10px">{{ current[key] }}</pre>
+      </div>
+      <button>✅ Save Message</button>
+    </form>
+  </details>
+  {% endfor %}
+</section>
+
+<section class="panel">
+  <h2>⚙️ Advanced Setting</h2>
+  <form method="post" action="/admin/settings" class="row">
+    <label>Key<input name="key" required></label>
+    <label>Value<textarea name="value" placeholder='"json", 123, true, or plain text' required></textarea></label>
+    <label>Description<input name="description"></label>
+    <button>✅ Save</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>📋 Current Settings</h2>
+  <table>
+    <thead><tr><th>Key</th><th>Value</th><th>Description</th><th>Updated</th></tr></thead>
+    <tbody>
+      {% for item in items %}
+      <tr><td><code>{{ item.key }}</code></td><td>{{ item.value }}</td><td>{{ item.description or "-" }}</td><td>{{ item.updated_at }}</td></tr>
+      {% else %}
+      <tr><td colspan="4">No settings saved.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
