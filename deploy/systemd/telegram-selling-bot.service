@@ -1,0 +1,55 @@
+[Unit]
+Description=Telegram Selling Bot Webhook and Admin Panel
+Documentation=file:/opt/telegram-selling-bot/DEPLOYMENT.md
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target postgresql.service redis-server.service
+
+[Service]
+Type=simple
+User=bot
+Group=bot
+WorkingDirectory=/opt/telegram-selling-bot
+EnvironmentFile=/etc/telegram-selling-bot.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/telegram-selling-bot/venv/bin/uvicorn app.web:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=10
+TimeoutStopSec=30
+KillSignal=SIGINT
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=telegram-selling-bot
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+
+ReadWritePaths=/var/lib/telegram-selling-bot -/opt/telegram-selling-bot/uploads
+StateDirectory=telegram-selling-bot
+LogsDirectory=telegram-selling-bot
+RuntimeDirectory=telegram-selling-bot
+LimitNOFILE=65535
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target
