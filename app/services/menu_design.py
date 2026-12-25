@@ -14,7 +14,7 @@ BUTTONS = (("shop", "Shop Now", 1, "success"), ("orders", "My Orders", 2, "prima
            ("dashboard", "Reseller Dashboard", 7, "primary"))
 COLORS = ("primary", "success", "danger", "none")
 _TAGS = {"b": "bold", "strong": "bold", "i": "italic", "em": "italic", "u": "underline",
-         "s": "strikethrough", "code": "code", "tg-emoji": "custom_emoji"}
+         "s": "strikethrough", "code": "code", "pre": "code", "tg-emoji": "custom_emoji"}
 
 
 class _Rich(HTMLParser):

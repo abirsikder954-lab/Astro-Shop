@@ -5,7 +5,7 @@
 {% if message %}<section class="panel"><span class="badge">{{ message }}</span></section>{% endif %}
 <form method="post" action="/admin/emoji/menu">
   <section class="panel">
-    <label><input type="checkbox" name="bubble" value="yes" style="width:auto" {% if design.bubble %}checked{% endif %}> Buttons inside the message bubble (beta)</label>
+    <label><input type="checkbox" name="bubble" value="yes" style="width:auto" {% if design.bubble %}checked{% endif %}> Buttons inside the message bubble on every screen (beta)</label>
     <p class="muted">Same row number = side by side. Leave the name empty to keep the current one.</p>
   </section>
   {% for action, name, row, color in items %}{% set s = saved.get(action, {}) %}

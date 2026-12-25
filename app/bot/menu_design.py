@@ -51,7 +51,12 @@ async def send_in_bubble(bot: Any, method: Any) -> Any:
     text = getattr(method, "text", None)
     if name not in ("SendMessage", "EditMessageText") or not text or not isinstance(markup, InlineKeyboardMarkup):
         return None
-    if "shop" not in {_action(b.callback_data) for row in markup.inline_keyboard for b in row}:
+    if not isinstance(method.chat_id, int) or method.chat_id <= 0:
+        return None  # private chats only
+    parse_mode = getattr(method, "parse_mode", None)
+    if getattr(method, "entities", None) or parse_mode is None:
+        return None
+    if isinstance(parse_mode, str) and parse_mode.upper() != "HTML":
         return None
     blocks: list[dict] = [{"type": "paragraph", "text": rich_text(text)}]
     for row in markup.inline_keyboard:
@@ -64,13 +69,26 @@ async def send_in_bubble(bot: Any, method: Any) -> Any:
                                 " " + button.text]
             if getattr(button, "style", None):
                 item["style"] = button.style
-            for field in ("callback_data", "url"):
-                if getattr(button, field, None):
-                    item[field] = getattr(button, field)
+            for field in ("callback_data", "url", "web_app", "copy_text", "switch_inline_query",
+                          "switch_inline_query_current_chat"):
+                value = getattr(button, field, None)
+                if value is not None:
+                    item[field] = value.model_dump(exclude_none=True) if hasattr(value, "model_dump") else value
+                    break
+            else:
+                return None  # a button type rich messages cannot show
             items.append(item)
-        blocks.append({"type": "buttons", "buttons": items})
+        for start in range(0, len(items), 8):
+            blocks.append({"type": "buttons", "buttons": items[start:start + 8]})
     payload: dict[str, Any] = {"chat_id": method.chat_id, "rich_message": {"blocks": blocks}}
     api = "sendRichMessage"
+    if name == "SendMessage":
+        for field in ("message_thread_id", "disable_notification", "protect_content", "reply_parameters"):
+            value = getattr(method, field, None)
+            if hasattr(value, "model_dump"):
+                value = value.model_dump(exclude_none=True)
+            if isinstance(value, (bool, int, dict)):
+                payload[field] = value
     if name == "EditMessageText":
         api, payload["message_id"] = "editMessageText", method.message_id
     async with httpx.AsyncClient(timeout=15) as client:

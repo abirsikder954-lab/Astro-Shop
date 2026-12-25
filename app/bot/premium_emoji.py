@@ -59,13 +59,17 @@ class PremiumEmojiMiddleware(BaseRequestMiddleware):
         try:
             design = await self.menu.get()
             decorated = decorate(redesign(method, design), await self.emojis.mapping())
-            if design.get("bubble"):
+        except Exception as exc:  # emoji must never stop a message
+            logger.warning("PREMIUM_EMOJI_SKIPPED error=%s", type(exc).__name__ if not isinstance(exc, ValueError) else exc)
+            decorated, design = method, {}
+        if design.get("bubble"):
+            try:
                 sent = await send_in_bubble(bot, decorated)
                 if sent is not None:
                     return sent
-        except Exception as exc:  # emoji must never stop a message
-            logger.warning("PREMIUM_EMOJI_SKIPPED error=%s", type(exc).__name__ if not isinstance(exc, ValueError) else exc)
-            decorated = method
+            except Exception as exc:  # keep colours and emoji in the normal fallback
+                logger.warning("BUBBLE_FAILED method=%s reason=%s", type(method).__name__,
+                               exc if isinstance(exc, ValueError) else type(exc).__name__)
         if decorated is method:
             return await make_request(bot, method)
         try:
