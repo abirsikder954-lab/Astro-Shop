@@ -1,2 +1,0 @@
-"""Telegram selling bot package."""
-
