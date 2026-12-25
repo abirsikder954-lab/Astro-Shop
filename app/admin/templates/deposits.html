@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Add Balance Requests{% endblock %}
+{% block content %}
+<h1>💰 Add Balance Requests</h1>
+{% if error %}
+<section class="panel" style="border-color:#f7b267;background:#fff8ed;color:#8a4b00">{{ error }}</section>
+{% endif %}
+<section class="panel">
+  <h2>⏳ Pending Add Balance</h2>
+  <table>
+    <thead><tr><th>ID</th><th>User</th><th>Purpose</th><th>USD</th><th>Payable</th><th>Method</th><th>TXID</th><th>Screenshot</th><th>Note</th><th>Created</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for topup in pending %}
+      <tr>
+        <td>{{ topup.id }}</td>
+        <td><code>{{ topup.telegram_id }}</code><br>@{{ topup.username or "-" }}</td>
+        <td>{{ topup.purpose or "balance" }}{% if topup.product_name %}<br><span class="muted">{{ topup.product_name }}</span>{% endif %}</td>
+        <td>{{ topup.amount }} {{ settings.currency }}</td>
+        <td><b>{{ topup.payment_amount or topup.amount }} {{ topup.payment_currency or settings.currency }}</b><br><span class="muted">Rate {{ topup.exchange_rate_snapshot or topup.method_exchange_rate or 1 }}</span></td>
+        <td>{{ topup.payment_emoji or "💳" }} {{ topup.method }}<br><span class="muted">{{ topup.payment_address_snapshot or topup.payment_address or "" }}</span></td>
+        <td><code>{{ topup.transaction_id }}</code></td>
+        <td>{% if topup.screenshot_file_id %}<a class="button" href="/admin/deposits/{{ topup.id }}/screenshot" target="_blank">👁 View</a>{% else %}<span class="muted">No screenshot</span>{% endif %}</td>
+        <td>{{ topup.user_note or topup.payment_note or "-" }}</td>
+        <td>{{ topup.created_at }}</td>
+        <td>
+          <form class="inline" method="post" action="/admin/deposits/{{ topup.id }}/approve"><input name="note" value="Approved"><button>✅ Approve</button></form>
+          <form class="inline" method="post" action="/admin/deposits/{{ topup.id }}/reject" onsubmit="return confirm('Reject this payment request?');">
+            <select name="note">
+              <option>Invalid transaction ID</option>
+              <option>Payment not received</option>
+              <option>Duplicate transaction ID</option>
+              <option>Wrong amount</option>
+              <option>Screenshot/proof missing</option>
+              <option>Suspicious payment</option>
+              <option>Other</option>
+            </select>
+            <button class="danger">❌ Reject</button>
+          </form>
+          <form class="inline" method="post" action="/admin/deposits/{{ topup.id }}/delete" onsubmit="return confirm('Delete this pending request? Linked pending order will be cancelled if applicable.');">
+            <input type="hidden" name="confirm" value="yes">
+            <button class="danger">🗑 Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="11">No pending Add Balance requests.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+<section class="panel">
+  <h2>🧾 Add Balance Logs</h2>
+  <form method="get" action="/admin/deposits" class="row">
+    <label>Search TXID, user, Telegram ID<input name="q" value="{{ q }}"></label>
+    <button>🔎 Search</button>
+  </form>
+  <form id="deposit-bulk-delete" method="post" action="/admin/deposits/bulk-delete" onsubmit="return confirm('Delete selected Add Balance records? Pending records are skipped unless you enable pending confirmation.');">
+    <label class="muted"><input type="checkbox" name="confirm_pending" value="yes" style="width:auto"> Also delete selected pending requests</label>
+    <button class="danger">🗑 Delete Selected</button>
+  </form>
+  <table>
+    <thead><tr><th>Select</th><th>ID</th><th>User</th><th>Purpose</th><th>USD</th><th>Payable</th><th>Status</th><th>TXID</th><th>Screenshot</th><th>Processed</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for topup in logs %}
+      <tr>
+        <td><input type="checkbox" name="selected_ids" value="{{ topup.id }}" form="deposit-bulk-delete" style="width:auto"></td>
+        <td>{{ topup.id }}</td><td>{{ topup.telegram_id }}</td><td>{{ topup.purpose or "balance" }}{% if topup.product_name %}<br><span class="muted">{{ topup.product_name }}</span>{% endif %}</td><td>{{ topup.amount }} {{ settings.currency }}</td><td>{{ topup.payment_amount or topup.amount }} {{ topup.payment_currency or settings.currency }}</td><td>{{ topup.status }}</td><td><code>{{ topup.transaction_id }}</code></td><td>{% if topup.screenshot_file_id %}<a href="/admin/deposits/{{ topup.id }}/screenshot" target="_blank">View</a>{% else %}-{% endif %}</td><td>{{ topup.processed_at or "-" }}</td>
+        <td>
+          <form class="inline" method="post" action="/admin/deposits/{{ topup.id }}/delete" onsubmit="return confirm('Delete this Add Balance record?');">
+            {% if topup.status == "pending" %}<input type="hidden" name="confirm" value="yes">{% endif %}
+            <button class="danger">🗑 Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="11">No Add Balance logs.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

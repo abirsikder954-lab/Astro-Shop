@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Support Tickets{% endblock %}
+{% block content %}
+<h1>🎧 Support Tickets</h1>
+<section class="panel">
+  <form method="get" action="/admin/tickets" class="row">
+    <label>Status
+      <select name="status_filter">
+        <option value="">All</option>
+        {% for status in ["open", "answered", "closed"] %}
+        <option value="{{ status }}" {% if status_filter == status %}selected{% endif %}>{{ status }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button>🔎 Filter</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>🎫 Ticket Queue</h2>
+  <form id="tickets-bulk-delete" method="post" action="/admin/tickets/bulk-delete" onsubmit="return confirm('Delete selected tickets? Open tickets are skipped unless confirmed.');" class="row">
+    <label class="muted"><input type="checkbox" name="confirm_open" value="yes" style="width:auto"> Also delete selected open/answered tickets</label>
+    <button class="danger">🗑 Delete Selected</button>
+  </form>
+  <table>
+    <thead><tr><th>Select</th><th>ID</th><th>User</th><th>Linked</th><th>Subject</th><th>Category</th><th>Status</th><th>Last Message</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for ticket in tickets %}
+      <tr>
+        <td><input type="checkbox" name="selected_ids" value="{{ ticket.id }}" form="tickets-bulk-delete" style="width:auto"></td>
+        <td>{{ ticket.id }}</td>
+        <td><code>{{ ticket.telegram_id }}</code><br>@{{ ticket.username or "-" }}</td>
+        <td>{% if ticket.linked_topup_id %}<code>DEP-{{ "%04d"|format(ticket.linked_topup_id) }}</code>{% elif ticket.linked_order_id %}<code>ORD-{{ "%04d"|format(ticket.linked_order_id) }}</code>{% else %}-{% endif %}</td>
+        <td>{{ ticket.subject }}</td>
+        <td>{{ ticket.category }}</td>
+        <td>{{ ticket.status }}</td>
+        <td>{{ ticket.last_message_at }}</td>
+        <td>
+          <a class="button" href="/admin/tickets?ticket_id={{ ticket.id }}">👁 View</a>
+          <form class="inline" method="post" action="/admin/tickets/{{ ticket.id }}/delete" onsubmit="return confirm('Delete this ticket? Open tickets require confirmation.');">
+            {% if ticket.status != "closed" %}<input type="hidden" name="confirm" value="yes">{% endif %}
+            <button class="danger">🗑 Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9">No tickets.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if selected_ticket %}
+<section class="panel">
+  <h2>🎫 Ticket #{{ selected_ticket.id }} - {{ selected_ticket.subject }}</h2>
+  <p class="muted">
+    User: <code>{{ selected_ticket.telegram_id }}</code> |
+    Category: {{ selected_ticket.category }} |
+    Linked:
+    {% if selected_ticket.linked_topup_id %}<code>DEP-{{ "%04d"|format(selected_ticket.linked_topup_id) }}</code>{% elif selected_ticket.linked_order_id %}<code>ORD-{{ "%04d"|format(selected_ticket.linked_order_id) }}</code>{% else %}-{% endif %} |
+    Status: {{ selected_ticket.status }}
+  </p>
+  <table>
+    <thead><tr><th>Sender</th><th>Message</th><th>Created</th></tr></thead>
+    <tbody>
+      {% for item in messages %}
+      <tr>
+        <td>{{ "🎧 Admin" if item.sender_type == "admin" else "👤 User" }}</td>
+        <td style="white-space:pre-wrap">{{ item.message }}</td>
+        <td>{{ item.created_at }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">No messages.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if selected_ticket.status != "closed" %}
+  <form method="post" action="/admin/tickets/{{ selected_ticket.id }}/reply">
+    <label>Reply<textarea name="message" required></textarea></label>
+    <button>📨 Send Reply</button>
+  </form>
+  <form class="inline" method="post" action="/admin/tickets/{{ selected_ticket.id }}/close">
+    <button class="danger">✅ Close Ticket</button>
+  </form>
+  {% else %}
+  <form class="inline" method="post" action="/admin/tickets/{{ selected_ticket.id }}/delete" onsubmit="return confirm('Delete this closed ticket?');">
+    <button class="danger">🗑 Delete Ticket</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

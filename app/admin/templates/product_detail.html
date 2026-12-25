@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ product.name }}{% endblock %}
+{% block content %}
+<div class="actions">
+  <a class="button secondary" href="/admin/products">Back to Products</a>
+</div>
+<h1>📦 Manage {{ product.name }}</h1>
+
+{% if message %}<section class="panel"><strong>✅ {{ message }}</strong></section>{% endif %}
+{% if error %}<section class="panel"><strong style="color:var(--danger)">❌ {{ error }}</strong></section>{% endif %}
+
+<section class="panel">
+  <h2>📦 Product Overview</h2>
+  <form method="post" action="/admin/products/{{ product.id }}/edit" class="row">
+    <label>Category
+      <select name="category_id">
+        <option value="" {% if not product.category_id %}selected{% endif %}>General</option>
+        {% for category in categories %}
+        <option value="{{ category.id }}" {% if category.id == product.category_id %}selected{% endif %}>{{ category.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Product Name<input name="name" value="{{ product.name }}" required></label>
+    <label>Slug<input name="slug" value="{{ product.slug }}"></label>
+    <label>Image URL<input name="image_url" value="{{ product.image_url or '' }}"></label>
+    <label>Variant Label<input name="variant_name" value="{{ product.variant_name or '' }}" placeholder="Optional admin label"></label>
+    <label>Price<input name="price" value="{{ product.price }}" required></label>
+    <label>Old Price<input name="old_price" value="{{ product.old_price or '' }}" placeholder="Optional"></label>
+    <label>Duration Days<input name="duration_days" type="number" min="1" value="{{ product.duration_days }}"></label>
+    <label>Sort Order<input name="sort_order" type="number" value="{{ product.sort_order }}"></label>
+    <label>Low Stock Threshold<input name="low_stock_threshold" type="number" min="0" value="{{ product.low_stock_threshold }}"></label>
+    <label>Ranger Plan ID<input name="ranger_plan_id" type="number" min="1" step="1" value="{{ product.ranger_plan_id or '' }}" placeholder="Blank = Local Stock"></label>
+    <p class="muted">Plan ID দিলে এই প্রোডাক্ট Ranger API থেকে ডেলিভারি হবে। খালি রাখলে Local Stock ব্যবহার হবে।</p>
+    <label>Active
+      <select name="is_active">
+        <option value="true" {% if product.is_active %}selected{% endif %}>Enabled</option>
+        <option value="false" {% if not product.is_active %}selected{% endif %}>Disabled</option>
+      </select>
+    </label>
+    <label>Description<textarea name="description" required>{{ product.description }}</textarea></label>
+    <input type="hidden" name="return_to" value="/admin/products/{{ product.id }}">
+    <button>✅ Save Product</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>🧩 Manage Variants / Packages</h2>
+  <form method="post" action="/admin/products/{{ product.id }}/variants" class="row">
+    <label>Variant Name<input name="variant_name" placeholder="Premium, Basic, 7 Days"></label>
+    <label>Duration Days<input name="duration_days" type="number" min="1" value="30" required></label>
+    <label>Price<input name="price" required></label>
+    <label>Old Price<input name="old_price" placeholder="Optional"></label>
+    <label>Sort Order<input name="sort_order" type="number" value="100"></label>
+    <label>Active<select name="is_active"><option value="true" selected>Enabled</option><option value="false">Disabled</option></select></label>
+    <button>➕ Add Variant</button>
+  </form>
+  <table>
+    <thead><tr><th>ID</th><th>Package</th><th>Price</th><th>Stock</th><th>Ranger Plan</th><th>Status</th><th>Edit</th></tr></thead>
+    <tbody>
+      {% for variant in variants %}
+      <tr>
+        <td>{{ variant.id }}</td>
+        <td>{{ variant.variant_name or (variant.duration_days|string + " Days") }}</td>
+        <td>{{ variant.price }}{% if variant.old_price %}<br><span class="muted">Old: {{ variant.old_price }}</span>{% endif %}</td>
+        <td>{{ variant.available_stock }} available<br><span class="muted">{{ variant.sold_stock }} sold / {{ variant.reserved_stock }} reserved</span></td>
+        <td>{{ variant.ranger_plan_id or "Local Stock" }}</td>
+        <td>{% if variant.is_active %}<span class="badge">Enabled</span>{% else %}<span class="badge off">Disabled</span>{% endif %}</td>
+        <td>
+          <details>
+            <summary>Edit Variant</summary>
+            <form method="post" action="/admin/products/{{ product.id }}/variants/{{ variant.id }}/edit" class="row">
+              <label>Name<input name="variant_name" value="{{ variant.variant_name or '' }}"></label>
+              <label>Duration<input name="duration_days" type="number" min="1" value="{{ variant.duration_days }}"></label>
+              <label>Price<input name="price" value="{{ variant.price }}" required></label>
+              <label>Old Price<input name="old_price" value="{{ variant.old_price or '' }}"></label>
+              <label>Sort<input name="sort_order" type="number" value="{{ variant.sort_order }}"></label>
+              <label>Ranger Plan ID<input name="ranger_plan_id" type="number" min="1" value="{{ variant.ranger_plan_id or '' }}" placeholder="Local Stock"></label>
+              <label>Active<select name="is_active"><option value="true" {% if variant.is_active %}selected{% endif %}>Enabled</option><option value="false" {% if not variant.is_active %}selected{% endif %}>Disabled</option></select></label>
+              <button>✅ Save Variant</button>
+            </form>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>📊 Manage Stock</h2>
+  <form method="get" action="/admin/products/{{ product.id }}" class="row">
+    <label>Product Variant
+      <select name="stock_product_id">
+        {% for variant in variants %}
+        <option value="{{ variant.id }}" {% if variant.id == selected_stock_product_id %}selected{% endif %}>{{ variant.variant_name or (variant.duration_days|string + " Days") }} — {{ variant.price }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Status
+      <select name="stock_status">
+        <option value="" {% if not stock_status %}selected{% endif %}>All</option>
+        <option value="available" {% if stock_status == "available" %}selected{% endif %}>Available</option>
+        <option value="reserved" {% if stock_status == "reserved" %}selected{% endif %}>Reserved</option>
+        <option value="sold" {% if stock_status == "sold" %}selected{% endif %}>Sold</option>
+      </select>
+    </label>
+    <label>Search Key<input name="stock_q" value="{{ stock_q }}" placeholder="Code or key"></label>
+    <button>🔎 Apply</button>
+  </form>
+  <div class="grid">
+    <div class="panel"><div class="muted">Available</div><div class="metric">{{ counts.available }}</div></div>
+    <div class="panel"><div class="muted">Reserved</div><div class="metric">{{ counts.reserved }}</div></div>
+    <div class="panel"><div class="muted">Sold</div><div class="metric">{{ counts.sold }}</div></div>
+    <div class="panel"><div class="muted">Total</div><div class="metric">{{ counts.total }}</div></div>
+  </div>
+  <p class="muted">
+    Stock Out Notified: {% if counts.stock_out_notified %}Yes{% else %}No{% endif %}
+    {% if counts.stock_out_notified_at %}| Last notified: {{ counts.stock_out_notified_at }}{% endif %}
+  </p>
+</section>
+
+<div class="grid">
+  <section class="panel">
+    <h2>📥 Add Single Stock</h2>
+    <form method="post" action="/admin/products/{{ selected_stock_product_id }}/stock">
+      <label>License Key / Delivery Text<textarea name="stock" required></textarea></label>
+      <input type="hidden" name="return_to" value="/admin/products/{{ product.id }}?stock_product_id={{ selected_stock_product_id }}">
+      <button>📥 Add Stock</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>📋 Add Bulk Stock</h2>
+    <form method="post" action="/admin/products/{{ selected_stock_product_id }}/stock">
+      <label>One Stock Item Per Line<textarea name="stock" required></textarea></label>
+      <input type="hidden" name="return_to" value="/admin/products/{{ product.id }}?stock_product_id={{ selected_stock_product_id }}">
+      <button>📋 Add Bulk Stock</button>
+    </form>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>📊 Stock Inventory <span class="muted">({{ stock_total }} records)</span></h2>
+  <table>
+    <thead><tr><th>ID</th><th>Key / Delivery Text</th><th>Status</th><th>Order</th><th>Created</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for item in stock_items %}
+      <tr>
+        <td>{{ item.id }}</td>
+        <td><code>{{ item.payload }}</code></td>
+        <td>{% if item.status == "available" %}<span class="badge">Available</span>{% else %}<span class="badge off">{{ item.status }}</span>{% endif %}</td>
+        <td>{% if item.order_number %}#{{ item.order_number }}{% else %}<span class="muted">-</span>{% endif %}</td>
+        <td>{{ item.created_at }}</td>
+        <td>
+          {% if item.status == "available" %}
+          <form class="inline" method="post" action="/admin/stock/{{ item.id }}/delete" onsubmit="return confirm('Delete this unused stock item?');">
+            <input type="hidden" name="product_id" value="{{ selected_stock_product_id }}">
+            <input type="hidden" name="return_to" value="/admin/products/{{ product.id }}?stock_product_id={{ selected_stock_product_id }}">
+            <button class="danger">🗑 Delete Unused</button>
+          </form>
+          {% else %}<span class="muted">Protected</span>{% endif %}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="6">No stock items found.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if stock_pages > 1 %}
+  <div class="actions">
+    {% if stock_page > 1 %}<a class="button secondary" href="/admin/products/{{ product.id }}?stock_product_id={{ selected_stock_product_id }}&stock_status={{ stock_status }}&stock_q={{ stock_q|urlencode }}&stock_page={{ stock_page - 1 }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ stock_page }} of {{ stock_pages }}</span>
+    {% if stock_page < stock_pages %}<a class="button secondary" href="/admin/products/{{ product.id }}?stock_product_id={{ selected_stock_product_id }}&stock_status={{ stock_status }}&stock_q={{ stock_q|urlencode }}&stock_page={{ stock_page + 1 }}">Next</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>💎 Manage Custom Prices</h2>
+  <form method="post" action="/admin/products/{{ product.id }}/custom-prices" class="row">
+    <label>User ID / Telegram ID<input name="user_lookup" required></label>
+    <label>Product Variant
+      <select name="price_product_id">
+        {% for variant in variants %}
+        <option value="{{ variant.id }}">{{ variant.variant_name or (variant.duration_days|string + " Days") }} — Regular {{ variant.price }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Custom Price<input name="custom_price" required></label>
+    <label>Expiry (Optional)<input name="expires_at" type="datetime-local"></label>
+    <label>Admin Note<input name="admin_note"></label>
+    <label>Active<select name="is_active"><option value="true" selected>Enabled</option><option value="false">Disabled</option></select></label>
+    <button>✅ Save Custom Price</button>
+  </form>
+  <table>
+    <thead><tr><th>User</th><th>Variant</th><th>Custom / Regular</th><th>Expiry</th><th>Status</th><th>Manage</th></tr></thead>
+    <tbody>
+      {% for custom in custom_prices %}
+      <tr>
+        <td>{{ custom.telegram_id }}<br><span class="muted">@{{ custom.username or '-' }} / internal {{ custom.user_id }}</span></td>
+        <td>{{ custom.variant_name or (custom.duration_days|string + " Days") }}</td>
+        <td>{{ custom.price }} / {{ custom.regular_price }}</td>
+        <td>{{ custom.expires_at or "No expiry" }}</td>
+        <td>{% if custom.is_active %}<span class="badge">Enabled</span>{% else %}<span class="badge off">Disabled</span>{% endif %}</td>
+        <td>
+          <details>
+            <summary>Edit</summary>
+            <form method="post" action="/admin/products/{{ product.id }}/custom-prices/{{ custom.id }}/edit" class="row">
+              <label>Price<input name="custom_price" value="{{ custom.price }}" required></label>
+              <label>Expiry<input name="expires_at" type="datetime-local" value="{% if custom.expires_at %}{{ custom.expires_at.strftime('%Y-%m-%dT%H:%M') }}{% endif %}"></label>
+              <label>Note<input name="admin_note" value="{{ custom.admin_note or '' }}"></label>
+              <label>Active<select name="is_active"><option value="true" {% if custom.is_active %}selected{% endif %}>Enabled</option><option value="false" {% if not custom.is_active %}selected{% endif %}>Disabled</option></select></label>
+              <button>✅ Save</button>
+            </form>
+          </details>
+          <form class="inline" method="post" action="/admin/products/{{ product.id }}/custom-prices/{{ custom.id }}/toggle" onsubmit="return confirm('Change this custom price status?');">
+            <button class="secondary">{% if custom.is_active %}🔴 Disable{% else %}🟢 Enable{% endif %}</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="6">No custom prices configured.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if price_pages > 1 %}
+  <div class="actions">
+    {% if price_page > 1 %}<a class="button secondary" href="/admin/products/{{ product.id }}?price_page={{ price_page - 1 }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ price_page }} of {{ price_pages }}</span>
+    {% if price_page < price_pages %}<a class="button secondary" href="/admin/products/{{ product.id }}?price_page={{ price_page + 1 }}">Next</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
