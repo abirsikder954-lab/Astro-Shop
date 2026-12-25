@@ -25,7 +25,7 @@ async def main() -> None:
     services = build_services(settings, db, cache)
     await warm_cache(services)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    bot.session.middleware(PremiumEmojiMiddleware(services.emojis))
+    bot.session.middleware(PremiumEmojiMiddleware(services.emojis, services.menu))
     dispatcher = build_dispatcher(services)
     try:
         await bot.delete_webhook(drop_pending_updates=False)

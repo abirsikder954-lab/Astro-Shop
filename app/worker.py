@@ -173,7 +173,7 @@ async def worker_main() -> None:
     await apply_supplier_migrations(db)
     services = build_services(settings, db, cache)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    bot.session.middleware(PremiumEmojiMiddleware(services.emojis))
+    bot.session.middleware(PremiumEmojiMiddleware(services.emojis, services.menu))
     tasks: list[asyncio.Task[None]] = []
     try:
         tasks = [

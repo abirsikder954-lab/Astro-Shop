@@ -10,6 +10,7 @@ from app.services.cache import RedisCache
 from app.services.catalog import CatalogService
 from app.services.coupons import CouponService
 from app.services.emojis import EmojiService
+from app.services.menu_design import MenuDesignService
 from app.services.deposits import DepositService
 from app.services.orders import OrderService
 from app.services.payments import PaymentMethodService
@@ -45,6 +46,7 @@ class ServiceContainer:
     ranger: RangerService
     catalog: CatalogService
     emojis: EmojiService
+    menu: MenuDesignService
 
 
 def build_services(settings: Settings, db: Database, cache: RedisCache) -> ServiceContainer:
@@ -82,6 +84,7 @@ def build_services(settings: Settings, db: Database, cache: RedisCache) -> Servi
         ranger=ranger,
         catalog=CatalogService(db, ranger, products),
         emojis=EmojiService(db),
+        menu=MenuDesignService(db),
     )
 
 

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Menu Designer{% endblock %}
+{% block content %}
+<h1>🎨 Menu Designer</h1>
+{% if message %}<section class="panel"><span class="badge">{{ message }}</span></section>{% endif %}
+<form method="post" action="/admin/emoji/menu">
+  <section class="panel">
+    <label><input type="checkbox" name="bubble" value="yes" style="width:auto" {% if design.bubble %}checked{% endif %}> Buttons inside the message bubble (beta)</label>
+    <p class="muted">Same row number = side by side. Leave the name empty to keep the current one.</p>
+  </section>
+  {% for action, name, row, color in items %}{% set s = saved.get(action, {}) %}
+  <section class="panel">
+    <h2>{{ name }}</h2>
+    <label>Button name<input name="label_{{ action }}" value="{{ s.label or '' }}" placeholder="{{ name }}"></label>
+    <label>Colour<select name="color_{{ action }}">{% for c in colors %}<option value="{{ c }}" {% if (s.color or color) == c %}selected{% endif %}>{{ {"primary": "🔵 Blue", "success": "🟢 Green", "danger": "🔴 Red", "none": "⚪ Default"}[c] }}</option>{% endfor %}</select></label>
+    <label>Row<input name="row_{{ action }}" type="number" min="1" max="19" value="{{ s.row or row }}"></label>
+    <label>Premium emoji ID<input name="icon_{{ action }}" inputmode="numeric" value="{{ s.icon or '' }}"></label>
+  </section>
+  {% endfor %}
+  <button>💾 Save design</button>
+</form>
+{% endblock %}

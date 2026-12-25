@@ -8,6 +8,7 @@ from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import InlineKeyboardMarkup
 
+from app.bot.menu_design import redesign, send_in_bubble
 from app.services.emojis import apply_html, button_style, split_button
 
 logger = logging.getLogger(__name__)
@@ -50,14 +51,20 @@ def decorate(method: Any, mapping: dict[str, str]) -> Any:
 
 
 class PremiumEmojiMiddleware(BaseRequestMiddleware):
-    def __init__(self, emojis: Any):
+    def __init__(self, emojis: Any, menu: Any):
         self.emojis = emojis
+        self.menu = menu
 
     async def __call__(self, make_request: Any, bot: Any, method: Any) -> Any:
         try:
-            decorated = decorate(method, await self.emojis.mapping())
+            design = await self.menu.get()
+            decorated = decorate(redesign(method, design), await self.emojis.mapping())
+            if design.get("bubble"):
+                sent = await send_in_bubble(bot, decorated)
+                if sent is not None:
+                    return sent
         except Exception as exc:  # emoji must never stop a message
-            logger.warning("PREMIUM_EMOJI_SKIPPED error=%s", type(exc).__name__)
+            logger.warning("PREMIUM_EMOJI_SKIPPED error=%s", type(exc).__name__ if not isinstance(exc, ValueError) else exc)
             decorated = method
         if decorated is method:
             return await make_request(bot, method)
@@ -68,5 +75,5 @@ class PremiumEmojiMiddleware(BaseRequestMiddleware):
         except TelegramBadRequest as exc:
             if "message is not modified" in str(exc):
                 raise
-            logger.warning("PREMIUM_EMOJI_REJECTED method=%s", type(method).__name__)
+            logger.warning("PREMIUM_EMOJI_REJECTED method=%s reason=%s", type(method).__name__, exc.message)
             return await make_request(bot, method)

@@ -58,7 +58,7 @@ async def lifespan(app: FastAPI):
     services = build_services(settings, db, cache)
     await warm_cache(services)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    bot.session.middleware(PremiumEmojiMiddleware(services.emojis))
+    bot.session.middleware(PremiumEmojiMiddleware(services.emojis, services.menu))
     dispatcher = build_dispatcher(services)
     await _set_webhook_with_retry(bot, dispatcher)
     try:  # shows the blue "Menu" button next to the message box

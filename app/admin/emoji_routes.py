@@ -10,6 +10,8 @@ from fastapi.responses import RedirectResponse
 
 from app.admin.routes import _ctx, _is_admin_session, _log_admin, _redirect_login, _require_admin, _services, templates
 
+from app.services.menu_design import BUTTONS, COLORS
+
 router = APIRouter(prefix="/admin/emoji", tags=["emoji"])
 logger = logging.getLogger(__name__)
 
@@ -79,3 +81,33 @@ async def test(request: Request) -> Any:
         logger.warning("PREMIUM_EMOJI_TEST_FAILED error=%s", type(exc).__name__)
         return _back(error="Could not send. Open your bot and press /start first.")
     return _back(message="Test message sent to your Telegram.")
+
+
+@router.get("/menu", response_model=None)
+async def menu_page(request: Request, message: str = "") -> Any:
+    if not _is_admin_session(request):
+        return _redirect_login()
+    design = await _services(request).menu.get()
+    return templates.TemplateResponse(request, "menu_design.html", _ctx(
+        request, design=design, saved=design.get("buttons", {}), items=BUTTONS, colors=COLORS, message=message))
+
+
+@router.post("/menu", response_model=None)
+async def menu_save(request: Request) -> Any:
+    await _require_admin(request)
+    form = await request.form()
+    buttons = {}
+    for action, _, default_row, default_color in BUTTONS:
+        row = str(form.get(f"row_{action}", ""))
+        color = str(form.get(f"color_{action}", ""))
+        icon = str(form.get(f"icon_{action}", "")).strip()
+        buttons[action] = {
+            "label": str(form.get(f"label_{action}", "")).strip()[:40],
+            "row": int(row) if row.isdigit() and 0 < int(row) < 20 else default_row,
+            "color": color if color in COLORS else default_color,
+            "icon": icon if icon.isdigit() else "",
+        }
+    await _services(request).menu.save({"buttons": buttons, "bubble": form.get("bubble") == "yes"})
+    await _log_admin(request, "menu_design_save", "menu", None)
+    return RedirectResponse("/admin/emoji/menu?message=Saved.%20Send%20/start%20in%20the%20bot.",
+                            status_code=status.HTTP_303_SEE_OTHER)

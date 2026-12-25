@@ -7,7 +7,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-FILES = ("032_ranger_selected_products.sql", "033_supplier_catalog.sql", "034_custom_emojis.sql")
+FILES = ("032_ranger_selected_products.sql", "033_supplier_catalog.sql", "034_custom_emojis.sql", "035_menu_design.sql")
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 
 
