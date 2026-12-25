@@ -11,6 +11,8 @@ from aiogram.types import Update
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from app.bot.premium_emoji import PremiumEmojiMiddleware
+from app.admin.emoji_routes import router as emoji_router
 from app.admin.routes import router as admin_router
 from app.admin.supplier_routes import router as supplier_router
 from app.bot.dispatcher import build_dispatcher
@@ -56,6 +58,7 @@ async def lifespan(app: FastAPI):
     services = build_services(settings, db, cache)
     await warm_cache(services)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot.session.middleware(PremiumEmojiMiddleware(services.emojis))
     dispatcher = build_dispatcher(services)
     await _set_webhook_with_retry(bot, dispatcher)
     app.state.settings = settings
@@ -77,6 +80,7 @@ app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
 app.state.settings = settings
 app.include_router(admin_router)
 app.include_router(supplier_router)
+app.include_router(emoji_router)
 
 
 @app.get("/health")

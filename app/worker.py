@@ -11,9 +11,11 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 
+from app.bot.premium_emoji import PremiumEmojiMiddleware
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.pool import Database
+from app.db.upgrade import apply_supplier_migrations
 from app.services.cache import RedisCache
 from app.services.container import build_services
 
@@ -168,8 +170,10 @@ async def worker_main() -> None:
     cache = RedisCache(settings)
     await db.connect()
     await cache.connect()
+    await apply_supplier_migrations(db)
     services = build_services(settings, db, cache)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot.session.middleware(PremiumEmojiMiddleware(services.emojis))
     tasks: list[asyncio.Task[None]] = []
     try:
         tasks = [

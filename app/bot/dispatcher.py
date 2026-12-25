@@ -3,6 +3,7 @@ from __future__ import annotations
 from aiogram import Dispatcher
 from aiogram.fsm.storage.redis import DefaultKeyBuilder, RedisStorage
 
+from app.bot.handlers import premium_emoji
 from app.bot.handlers import account, admin, coupons, deposits, orders, products, reseller, spin, stars, start, tickets, verification
 from app.bot.middlewares import (
     CallbackDebounceMiddleware,
@@ -37,6 +38,7 @@ def build_dispatcher(services: ServiceContainer) -> Dispatcher:
     dp.message.middleware(RateLimitMiddleware("message", services.settings.rate_limit_messages_per_minute))
     dp.callback_query.middleware(RateLimitMiddleware("callback", services.settings.rate_limit_callbacks_per_minute))
     dp.include_router(verification.router)
+    dp.include_router(premium_emoji.router)
     dp.include_router(admin.router)
     dp.include_router(start.router)
     dp.include_router(account.router)

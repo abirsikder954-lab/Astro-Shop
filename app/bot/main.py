@@ -6,6 +6,7 @@ from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
+from app.bot.premium_emoji import PremiumEmojiMiddleware
 from app.bot.dispatcher import build_dispatcher
 from app.core.config import get_settings
 from app.core.logging import configure_logging
@@ -24,6 +25,7 @@ async def main() -> None:
     services = build_services(settings, db, cache)
     await warm_cache(services)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot.session.middleware(PremiumEmojiMiddleware(services.emojis))
     dispatcher = build_dispatcher(services)
     try:
         await bot.delete_webhook(drop_pending_updates=False)

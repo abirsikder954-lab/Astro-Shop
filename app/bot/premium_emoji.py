@@ -1,0 +1,66 @@
+"""Adds premium emoji to every message the bot sends; falls back to the original on rejection."""
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from aiogram.client.session.middlewares.base import BaseRequestMiddleware
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.types import InlineKeyboardMarkup
+
+from app.services.emojis import apply_html, split_button
+
+logger = logging.getLogger(__name__)
+
+
+def decorate(method: Any, mapping: dict[str, str]) -> Any:
+    """Return a copy of a Bot API method with premium emoji, or the method itself."""
+    updates: dict[str, Any] = {}
+    parse_mode = getattr(method, "parse_mode", None)
+    # A non-string value is aiogram's "use the bot default" marker (HTML here).
+    is_html = parse_mode is not None and (not isinstance(parse_mode, str) or parse_mode.upper() == "HTML")
+    for field, entities in (("text", "entities"), ("caption", "caption_entities")):
+        value = getattr(method, field, None)
+        # answerCallbackQuery has "text" but no parse_mode, so it is skipped.
+        if is_html and isinstance(value, str) and not getattr(method, entities, None):
+            changed = apply_html(value, mapping)
+            if changed != value:
+                updates[field] = changed
+    markup = getattr(method, "reply_markup", None)
+    if isinstance(markup, InlineKeyboardMarkup):
+        rows, touched = [], False
+        for row in markup.inline_keyboard:
+            buttons = []
+            for button in row:
+                text, emoji_id = split_button(button.text, mapping)
+                if emoji_id:
+                    button = button.model_copy(update={"text": text, "icon_custom_emoji_id": emoji_id})
+                    touched = True
+                buttons.append(button)
+            rows.append(buttons)
+        if touched:
+            updates["reply_markup"] = InlineKeyboardMarkup(inline_keyboard=rows)
+    return method.model_copy(update=updates) if updates else method
+
+
+class PremiumEmojiMiddleware(BaseRequestMiddleware):
+    def __init__(self, emojis: Any):
+        self.emojis = emojis
+
+    async def __call__(self, make_request: Any, bot: Any, method: Any) -> Any:
+        try:
+            decorated = decorate(method, await self.emojis.mapping())
+        except Exception as exc:  # emoji must never stop a message
+            logger.warning("PREMIUM_EMOJI_SKIPPED error=%s", type(exc).__name__)
+            decorated = method
+        if decorated is method:
+            return await make_request(bot, method)
+        try:
+            return await make_request(bot, decorated)
+        except TelegramForbiddenError:
+            raise
+        except TelegramBadRequest as exc:
+            if "message is not modified" in str(exc):
+                raise
+            logger.warning("PREMIUM_EMOJI_REJECTED method=%s", type(method).__name__)
+            return await make_request(bot, method)

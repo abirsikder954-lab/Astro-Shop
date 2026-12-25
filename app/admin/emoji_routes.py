@@ -1,0 +1,81 @@
+"""Admin page for premium emoji."""
+from __future__ import annotations
+
+import logging
+from typing import Any
+from urllib.parse import quote
+
+from fastapi import APIRouter, Form, Request, status
+from fastapi.responses import RedirectResponse
+
+from app.admin.routes import _ctx, _is_admin_session, _log_admin, _redirect_login, _require_admin, _services, templates
+
+router = APIRouter(prefix="/admin/emoji", tags=["emoji"])
+logger = logging.getLogger(__name__)
+
+
+def _back(*, message: str = "", error: str = "") -> RedirectResponse:
+    query = f"?message={quote(message)}" if message else f"?error={quote(error)}" if error else ""
+    return RedirectResponse(f"/admin/emoji{query}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("", response_model=None)
+async def page(request: Request, message: str = "", error: str = "") -> Any:
+    if not _is_admin_session(request):
+        return _redirect_login()
+    items = await _services(request).emojis.all()
+    return templates.TemplateResponse(
+        request, "emoji.html", _ctx(request, items=items, message=message, error=error)
+    )
+
+
+@router.post("/save", response_model=None)
+async def save(request: Request, custom_emoji_id: str = Form(""), emoji: str = Form("")) -> Any:
+    await _require_admin(request)
+    emoji_id = custom_emoji_id.strip()
+    try:
+        if not emoji.strip():
+            # Ask Telegram which normal emoji this ID belongs to.
+            try:
+                stickers = await request.app.state.bot.get_custom_emoji_stickers(custom_emoji_ids=[emoji_id])
+            except Exception as exc:
+                logger.warning("PREMIUM_EMOJI_LOOKUP_FAILED error=%s", type(exc).__name__)
+                stickers = []
+            if not stickers or not stickers[0].emoji:
+                raise ValueError("Telegram did not recognise this ID")
+            emoji = stickers[0].emoji
+        await _services(request).emojis.save(emoji, emoji_id)
+    except ValueError as exc:
+        return _back(error=str(exc))
+    await _log_admin(request, "premium_emoji_save", "emoji", None, {"emoji": emoji})
+    return _back(message=f"Saved for {emoji}")
+
+
+@router.post("/delete", response_model=None)
+async def delete(request: Request, emoji: str = Form(...)) -> Any:
+    await _require_admin(request)
+    await _services(request).emojis.delete(emoji)
+    return _back(message="Removed.")
+
+
+@router.post("/toggle", response_model=None)
+async def toggle(request: Request, active: str = Form(...)) -> Any:
+    await _require_admin(request)
+    await _services(request).emojis.set_all_active(active == "1")
+    return _back(message="Premium emoji turned on." if active == "1" else "Premium emoji turned off.")
+
+
+@router.post("/test", response_model=None)
+async def test(request: Request) -> Any:
+    await _require_admin(request)
+    items = [i for i in await _services(request).emojis.all() if i["is_active"]]
+    admins = _services(request).settings.admin_ids
+    if not items or not admins:
+        return _back(error="Add an emoji and set ADMIN_IDS first")
+    try:
+        for admin_id in admins:
+            await request.app.state.bot.send_message(admin_id, " ".join(i["emoji"] for i in items[:40]))
+    except Exception as exc:
+        logger.warning("PREMIUM_EMOJI_TEST_FAILED error=%s", type(exc).__name__)
+        return _back(error="Could not send. Open your bot and press /start first.")
+    return _back(message="Test message sent to your Telegram.")

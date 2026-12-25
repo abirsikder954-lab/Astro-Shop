@@ -35,6 +35,7 @@ _stub("pydantic", Field=lambda *a, **k: None, field_validator=lambda *a, **k: (l
 _stub("pydantic_settings", BaseSettings=object, SettingsConfigDict=dict)
 
 from app.services.catalog import check_mapping, parse_catalog, plan_import
+from app.services.emojis import apply_html, clean_emoji, clean_id, split_button
 from app.services.orders import OrderService
 from app.services.ranger import RangerError
 
@@ -80,6 +81,28 @@ class ImportTests(unittest.TestCase):
         stocked = dict(row, id=2, duration_days=7, stock=5)
         actions = {a["plan"]["plan_id"]: a["action"] for a in plan_import(self.supplier(), [row, stocked])}
         self.assertEqual((actions[63], actions[64], actions[65]), ("connect", "skip", "create"))
+
+
+class EmojiTests(unittest.TestCase):
+    MAP = {"\U0001F6D2": "5368324170671202286", "\u26a1": "5368324170671202287"}
+
+    def test_text_is_wrapped_but_keys_and_tags_are_not(self):
+        out = apply_html("\U0001F6D2 Shop <code>\U0001F6D2KEY</code> \u26a1\ufe0f", self.MAP)
+        self.assertEqual(out.count("<tg-emoji"), 2)
+        self.assertIn("<code>\U0001F6D2KEY</code>", out)
+        self.assertEqual(apply_html(out, self.MAP), out)
+
+    def test_buttons(self):
+        self.assertEqual(split_button("\U0001F6D2 Shop Now", self.MAP), ("Shop Now", "5368324170671202286"))
+        self.assertEqual(split_button("Back", self.MAP), ("Back", None))
+        self.assertEqual(split_button("\U0001F6D2", self.MAP), ("\U0001F6D2", None))
+
+    def test_bad_input(self):
+        for bad in ("", "abc", "<b>"):
+            with self.assertRaises(ValueError):
+                clean_emoji(bad)
+        with self.assertRaises(ValueError):
+            clean_id("12ab")
 
 
 class FakeDB:

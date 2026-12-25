@@ -8,7 +8,7 @@ import asyncpg
 
 from app.core.config import get_settings
 
-FILES = ("032_ranger_selected_products.sql", "033_supplier_catalog.sql")
+FILES = ("032_ranger_selected_products.sql", "033_supplier_catalog.sql", "034_custom_emojis.sql")
 
 
 async def main() -> None:
