@@ -4,8 +4,8 @@
 Back up the database first. On an existing database run ONLY `python -m scripts.upgrade_supplier`.
 Do not run `scripts.init_db`: it replays old migrations that can change payment method settings.
 
-**Render:** push the new code to your GitHub repository, set `RANGER_TOKEN` in Environment, and set the
-web service Start Command to `python -m scripts.upgrade_supplier && <your current start command>`.
+**Render:** push the new code to GitHub, set `RANGER_TOKEN` in Environment and deploy. The web service
+applies the two supplier migrations itself at startup, so no Start Command change is needed.
 
 **VPS:** copy the code over, run the upgrade script with your env file loaded, restart both services.
 

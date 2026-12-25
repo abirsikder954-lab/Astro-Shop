@@ -18,6 +18,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.security import constant_time_equal
 from app.db.pool import Database
+from app.db.upgrade import apply_supplier_migrations
 from app.services.cache import RedisCache
 from app.services.container import build_services, warm_cache
 
@@ -51,6 +52,7 @@ async def lifespan(app: FastAPI):
     cache = RedisCache(settings)
     await db.connect()
     await cache.connect()
+    await apply_supplier_migrations(db)
     services = build_services(settings, db, cache)
     await warm_cache(services)
     bot = Bot(settings.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
