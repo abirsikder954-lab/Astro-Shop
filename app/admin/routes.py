@@ -79,6 +79,12 @@ async def _require_admin(request: Request) -> None:
             raise HTTPException(status_code=403, detail="Invalid CSRF token")
 
 
+async def _plan_field(request: Request) -> dict[str, str]:
+    """Blank field removes the supplier plan; a form without the field leaves it alone."""
+    form = await request.form()
+    return {"ranger_plan_id": str(form["ranger_plan_id"])} if "ranger_plan_id" in form else {}
+
+
 def _decimal(value: str) -> Decimal:
     try:
         number = Decimal(value.strip()).quantize(Decimal("0.01"))
@@ -616,7 +622,6 @@ async def product_edit(
     variant_name: str = Form(""),
     old_price: str = Form(""),
     sort_order: int = Form(100),
-    ranger_plan_id: str = Form(""),
     return_to: str = Form(""),
 ) -> Any:
     await _require_admin(request)
@@ -635,7 +640,7 @@ async def product_edit(
             variant_name=variant_name,
             old_price=_decimal(old_price) if old_price.strip() else None,
             sort_order=sort_order,
-            ranger_plan_id=ranger_plan_id,
+            **await _plan_field(request),
         )
     except (ValueError, HTTPException) as exc:
         if return_to == f"/admin/products/{product_id}":
@@ -765,7 +770,6 @@ async def product_variant_edit(
     old_price: str = Form(""),
     sort_order: int = Form(100),
     is_active: bool = Form(False),
-    ranger_plan_id: str = Form(""),
 ) -> Any:
     await _require_admin(request)
     belongs = await _services(request).db.fetchval(
@@ -791,7 +795,7 @@ async def product_variant_edit(
             old_price=_decimal(old_price) if old_price.strip() else None,
             sort_order=sort_order,
             is_active=is_active,
-            ranger_plan_id=ranger_plan_id,
+            **await _plan_field(request),
         )
     except (ValueError, HTTPException) as exc:
         detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
@@ -1241,7 +1245,9 @@ async def order_reject(
 async def order_delete(request: Request, order_id: int, confirm: str = Form("")) -> Any:
     await _require_admin(request)
     services = _services(request)
-    order = await services.db.fetchrow("SELECT id, user_id, status FROM orders WHERE id = $1", order_id)
+    order = await services.db.fetchrow("SELECT id, user_id, status, ranger_idempotency_key FROM orders WHERE id = $1", order_id)
+    if order and order["ranger_idempotency_key"] and order["status"] == "pending":
+        raise HTTPException(status_code=400, detail="Resolve this supplier order under Supplier API first")
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     if order["status"] == "completed" and confirm != "yes":
@@ -1263,7 +1269,8 @@ async def orders_bulk_delete(request: Request) -> Any:
     if not ids:
         return RedirectResponse("/admin/orders", status_code=status.HTTP_303_SEE_OTHER)
     rows = await _services(request).db.fetch(
-        "SELECT id, user_id, status FROM orders WHERE id = ANY($1::bigint[])",
+        """SELECT id, user_id, status FROM orders WHERE id = ANY($1::bigint[])
+           AND NOT (ranger_idempotency_key IS NOT NULL AND status = 'pending')""",
         ids,
     )
     allowed = [
@@ -1304,6 +1311,11 @@ async def order_complete(request: Request, order_id: int, delivery_text: str = F
     if order["payment_source"] == "telegram_stars":
         return RedirectResponse(
             "/admin/orders?error=Telegram%20Stars%20orders%20complete%20only%20after%20Telegram%20payment.",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+    if order["ranger_idempotency_key"]:
+        return RedirectResponse(
+            "/admin/orders?error=Resolve%20supplier%20orders%20under%20Supplier%20API.",
             status_code=status.HTTP_303_SEE_OTHER,
         )
     updated = await request.app.state.db.fetchrow(
@@ -1968,6 +1980,7 @@ async def cleanup_run(
               AND o.deleted_at IS NULL
               AND o.status = ANY($1::text[])
               AND o.status NOT IN ('completed', 'refunded')
+              AND NOT (o.ranger_idempotency_key IS NOT NULL AND o.status = 'pending')
               AND o.created_at < now() - ($2::int * interval '1 day')
               AND ($3::bigint IS NULL OR u.telegram_id = $3)
               AND ($4::text = '' OR o.payment_source = $4)

@@ -845,68 +845,136 @@ class OrderService:
             raise ValueError("Only completed Telegram Stars orders can be refunded")
         return dict(row)
 
-    async def _fulfill_ranger_order(self, order_id: int, plan_id: int, quantity: int, idempotency_key: str) -> dict[str, Any]:
+    async def _fulfill_ranger_order(
+        self, order_id: int, plan_id: int, quantity: int, idempotency_key: str, *, retry: bool = False
+    ) -> dict[str, Any]:
+        """Send (or safely re-send) one supplier purchase.
+
+        On a retry we never auto-refund: a rejection of the second request does not prove
+        that the first one was not charged.
+        """
         try:
             result = await self.ranger.generate(plan_id, quantity, idempotency_key)
             data = result.get("data") if isinstance(result.get("data"), dict) else result
             allocated = int(data.get("allocated_quantity") or 0)
             raw_keys = data.get("keys") or []
-            keys = [str(item.get("key") or item.get("license_key") or item) if isinstance(item, dict) else str(item) for item in raw_keys]
-            order_id_remote = str(data.get("order_id") or "") or None
+            keys = []
+            for item in raw_keys:
+                if isinstance(item, dict):
+                    item = item.get("key") or item.get("license_key")
+                if item:
+                    keys.append(str(item))
+            remote_id = str(data.get("order_id") or "") or None
             total_cost = data.get("total_cost")
+            total_cost = Decimal(str(total_cost)) if total_cost is not None else None
+            payload = "\n\n---\n\n".join(keys[:quantity]) or None
             if allocated != quantity or len(keys) < quantity:
+                # Keep any keys received so the admin can deliver them; the customer cannot see pending orders.
                 await self.db.execute(
-                    """UPDATE orders SET ranger_order_id=$2, ranger_status='partial',
-                       ranger_allocated_quantity=$3, ranger_total_cost=$4, status='pending',
-                       updated_at=now() WHERE id=$1""",
-                    order_id, order_id_remote, allocated, total_cost,
+                    """UPDATE orders SET ranger_order_id=COALESCE($2, ranger_order_id), ranger_status='partial',
+                       ranger_allocated_quantity=$3, ranger_total_cost=$4,
+                       delivered_payload=COALESCE($5, delivered_payload), updated_at=now()
+                       WHERE id=$1 AND status='pending'""",
+                    order_id, remote_id, allocated, total_cost, payload,
                 )
                 return {"ranger_pending": True, "ranger_partial": True}
-            payload = "\n\n---\n\n".join(keys[:quantity])
             row = await self.db.fetchrow(
                 """UPDATE orders SET delivered_payload=$2, ranger_order_id=$3,
                    ranger_status='completed', ranger_allocated_quantity=$4,
                    ranger_total_cost=$5, status='completed', completed_at=now(), updated_at=now()
-                   WHERE id=$1 RETURNING *""",
-                order_id, payload, order_id_remote, allocated, total_cost,
+                   WHERE id=$1 AND status='pending' RETURNING *""",
+                order_id, payload, remote_id, allocated, total_cost,
             )
-            return {"ranger_completed": True, "order": dict(row) if row else None}
+            return {"ranger_completed": True, "order": dict(row)} if row else {}
         except RangerError as exc:
-            if not exc.uncertain:
-                async with self.db.transaction() as conn:
-                    order = await conn.fetchrow("SELECT * FROM orders WHERE id=$1 FOR UPDATE", order_id)
-                    if order and order["status"] == "pending":
-                        user = await conn.fetchrow("SELECT * FROM users WHERE id=$1 FOR UPDATE", order["user_id"])
-                        before = user["balance"]
-                        after = before + order["total_amount"]
-                        await conn.execute("UPDATE users SET balance=$1, updated_at=now() WHERE id=$2", after, user["id"])
-                        await conn.execute(
-                            "UPDATE orders SET status='refunded', ranger_status='failed', refund_reason=$2, refunded_at=now(), updated_at=now() WHERE id=$1",
-                            order_id, str(exc),
-                        )
-                        if order["coupon_id"]:
-                            await conn.execute("DELETE FROM coupon_redemptions WHERE order_id=$1", order_id)
-                            await conn.execute("UPDATE coupons SET used_count=GREATEST(0, used_count-1) WHERE id=$1", order["coupon_id"])
-                        await conn.execute(
-                            """INSERT INTO transactions (user_id, type, amount, balance_before, balance_after, reference_type, reference_id, description)
-                               VALUES ($1, 'refund', $2, $3, $4, 'order', $5, $6)""",
-                            user["id"], order["total_amount"], before, after, order_id, "Ranger fulfillment failed; balance returned",
-                        )
+            if not exc.uncertain and not retry:
+                await self._refund_pending_supplier_order(order_id, str(exc), None)
                 logger.warning("RANGER_ORDER_REFUNDED order_id=%s reason=%s", order_id, str(exc))
                 return {"ranger_refunded": True}
-            await self.db.execute(
-                "UPDATE orders SET ranger_status='uncertain', status='pending', updated_at=now() WHERE id=$1",
-                order_id,
-            )
             logger.warning("RANGER_ORDER_UNCERTAIN order_id=%s reason=%s", order_id, str(exc))
-            return {"ranger_pending": True, "ranger_uncertain": True}
         except Exception as exc:
-            await self.db.execute(
-                "UPDATE orders SET ranger_status='uncertain', status='pending', updated_at=now() WHERE id=$1",
-                order_id,
-            )
             logger.error("RANGER_ORDER_UNCERTAIN order_id=%s error=%s", order_id, type(exc).__name__)
-            return {"ranger_pending": True, "ranger_uncertain": True}
+        await self.db.execute(
+            "UPDATE orders SET ranger_status='uncertain', updated_at=now() WHERE id=$1 AND status='pending'",
+            order_id,
+        )
+        return {"ranger_pending": True, "ranger_uncertain": True}
+
+    async def _refund_pending_supplier_order(self, order_id: int, reason: str, admin_id: int | None) -> dict[str, Any]:
+        async with self.db.transaction() as conn:
+            order = await conn.fetchrow("SELECT * FROM orders WHERE id=$1 FOR UPDATE", order_id)
+            if not order or order["status"] != "pending" or not order["ranger_idempotency_key"]:
+                raise ValueError("This supplier order is no longer pending")
+            user = await conn.fetchrow("SELECT * FROM users WHERE id=$1 FOR UPDATE", order["user_id"])
+            before = user["balance"]
+            after = before + order["total_amount"]
+            await conn.execute("UPDATE users SET balance=$1, updated_at=now() WHERE id=$2", after, user["id"])
+            await conn.execute(
+                "UPDATE orders SET status='refunded', ranger_status='failed', refund_reason=$2, refunded_at=now(), updated_at=now() WHERE id=$1",
+                order_id, reason,
+            )
+            if order["coupon_id"]:
+                await conn.execute("DELETE FROM coupon_redemptions WHERE order_id=$1", order_id)
+                await conn.execute("UPDATE coupons SET used_count=GREATEST(0, used_count-1) WHERE id=$1", order["coupon_id"])
+            await conn.execute(
+                """INSERT INTO transactions (user_id, type, amount, balance_before, balance_after,
+                   reference_type, reference_id, description, created_by_admin_id)
+                   VALUES ($1, 'refund', $2, $3, $4, 'order', $5, $6, $7)""",
+                user["id"], order["total_amount"], before, after, order_id,
+                "Ranger fulfillment failed; balance returned", admin_id,
+            )
+        await self._invalidate_user_order_cache(user["id"], user["telegram_id"])
+        return dict(order)
+
+    async def pending_supplier_orders(self) -> list[dict[str, Any]]:
+        rows = await self.db.fetch(
+            """SELECT o.*, p.name AS product_name, p.variant_name, p.duration_days, u.telegram_id, u.username
+               FROM orders o JOIN products p ON p.id=o.product_id JOIN users u ON u.id=o.user_id
+               WHERE o.ranger_idempotency_key IS NOT NULL AND o.status='pending'
+               ORDER BY o.created_at"""
+        )
+        return rows_to_dicts(rows)
+
+    async def _supplier_order_completed(self, order_id: int) -> dict[str, Any]:
+        """Post-completion work for orders finished by the admin; returns data for the customer message."""
+        row = await self.db.fetchrow(
+            """SELECT o.*, p.name AS product_name, p.variant_name, p.duration_days, u.telegram_id, u.balance
+               FROM orders o JOIN products p ON p.id=o.product_id JOIN users u ON u.id=o.user_id WHERE o.id=$1""",
+            order_id,
+        )
+        async with self.db.transaction() as conn:
+            await self.referrals.reward_referrer_once(conn, row["user_id"], "order", order_id)
+        await self._invalidate_user_order_cache(row["user_id"], row["telegram_id"])
+        return dict(row)
+
+    async def retry_supplier_order(self, order_id: int) -> dict[str, Any] | None:
+        """Re-send with the SAME idempotency key. Returns the order if it completed now."""
+        order = await self.db.fetchrow("SELECT * FROM orders WHERE id=$1", order_id)
+        if not order or order["status"] != "pending" or not order["ranger_idempotency_key"]:
+            raise ValueError("This supplier order is no longer pending")
+        if not order["ranger_plan_id"]:
+            raise ValueError("Original Plan ID is unknown; check supplier history and resolve manually")
+        result = await self._fulfill_ranger_order(
+            order_id, int(order["ranger_plan_id"]), int(order["quantity"] or 1),
+            order["ranger_idempotency_key"], retry=True,
+        )
+        return await self._supplier_order_completed(order_id) if result.get("ranger_completed") else None
+
+    async def deliver_supplier_order(self, order_id: int, delivery_text: str) -> dict[str, Any]:
+        if not delivery_text.strip():
+            raise ValueError("Enter the keys to deliver")
+        row = await self.db.fetchrow(
+            """UPDATE orders SET delivered_payload=$2, status='completed', ranger_status='manual',
+               completed_at=now(), updated_at=now()
+               WHERE id=$1 AND status='pending' AND ranger_idempotency_key IS NOT NULL RETURNING id""",
+            order_id, delivery_text.strip(),
+        )
+        if not row:
+            raise ValueError("This supplier order is no longer pending")
+        return await self._supplier_order_completed(order_id)
+
+    async def refund_supplier_order(self, order_id: int) -> None:
+        await self._refund_pending_supplier_order(order_id, "Refunded by admin (supplier order)", 0)
 
     async def buy_product(
         self,
@@ -918,24 +986,35 @@ class OrderService:
         expected_subtotal: Decimal | None = None,
     ) -> dict[str, Any]:
         quantity = self._quantity(quantity)
-        ranger_plan_id = await self.db.fetchval("SELECT ranger_plan_id FROM products WHERE id=$1 AND is_active", product_id)
+        mapping = await self.db.fetchrow(
+            "SELECT ranger_plan_id, ranger_product_id FROM products WHERE id=$1 AND is_active", product_id
+        )
+        ranger_plan_id = mapping["ranger_plan_id"] if mapping else None
+        ranger_product_id = mapping["ranger_product_id"] if mapping else None
         if ranger_plan_id is not None:
             try:
                 live_plan = await self.ranger.get_plan(int(ranger_plan_id))
             except RangerError as exc:
-                raise ValueError(str(exc)) from None
+                logger.warning("RANGER_PRECHECK_FAILED product_id=%s reason=%s", product_id, str(exc))
+                raise ValueError("This product is temporarily unavailable. You were not charged.") from None
+            live_supplier = live_plan.get("product_id")
+            if ranger_product_id and live_supplier is not None and int(live_supplier) != int(ranger_product_id):
+                logger.warning("RANGER_MAPPING_STALE product_id=%s plan_id=%s", product_id, ranger_plan_id)
+                raise ValueError("This product is temporarily unavailable. You were not charged.")
+            if live_plan.get("maintenance"):
+                raise ValueError("This product is under maintenance. You were not charged.")
             live_price = live_plan.get("your_price")
             if live_price is None:
                 live_price = live_plan.get("price")
             live_stock = live_plan.get("stock")
             if live_stock is not None and int(live_stock) < quantity:
-                raise ValueError("RANGER_OUT_OF_STOCK")
+                raise ValueError("Not enough stock available. You were not charged.")
             if live_price is None:
-                raise ValueError("RANGER_PRICE_UNAVAILABLE")
+                raise ValueError("This product is temporarily unavailable. You were not charged.")
             try:
                 ranger_quoted_cost = (Decimal(str(live_price)) * quantity).quantize(Decimal("0.01"))
             except Exception:
-                raise ValueError("RANGER_PRICE_UNAVAILABLE") from None
+                raise ValueError("This product is temporarily unavailable. You were not charged.") from None
         else:
             ranger_quoted_cost = None
         async with self.db.transaction() as conn:
@@ -966,6 +1045,13 @@ class OrderService:
             )
             if not product:
                 raise ValueError("Product not found")
+            # The user row is locked above, so two taps cannot both pass this check.
+            if ranger_plan_id is not None and await conn.fetchval(
+                """SELECT 1 FROM orders WHERE user_id=$1 AND product_id=$2 AND status='pending'
+                   AND ranger_idempotency_key IS NOT NULL LIMIT 1""",
+                user_id, product_id,
+            ):
+                raise ValueError("Your previous order for this package is still processing. Please contact support.")
             stock_rows = []
             if ranger_plan_id is None:
                 stock_rows = await conn.fetch(
@@ -1004,11 +1090,12 @@ class OrderService:
                     user_id, product_id, stock_item_id, amount, discount_amount, total_amount,
                     status, delivered_payload, coupon_id, completed_at, quantity,
                     payment_source, payment_method, order_source, reseller_user_id,
-                    ranger_idempotency_key, ranger_status, ranger_quoted_cost
+                    ranger_idempotency_key, ranger_status, ranger_quoted_cost,
+                    ranger_plan_id, ranger_product_id
                 )
                 VALUES (
                     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-                    'balance', 'Account Balance', $12, $13, $14, $15, $16
+                    'balance', 'Account Balance', $12, $13, $14, $15, $16, $17, $18
                 ) RETURNING *
                 """,
                 user_id, product_id, stock_ids[0] if stock_ids else None, subtotal, discount, total,
@@ -1016,7 +1103,7 @@ class OrderService:
                 coupon["id"] if coupon else None, None if ranger_plan_id is not None else __import__('datetime').datetime.now(__import__('datetime').timezone.utc),
                 quantity, source, user_id if source == "reseller" else None,
                 ranger_idempotency_key, "pending" if ranger_plan_id is not None else None,
-                ranger_quoted_cost,
+                ranger_quoted_cost, ranger_plan_id, ranger_product_id if ranger_plan_id is not None else None,
             )
             if stock_ids:
                 await conn.execute(
@@ -1325,6 +1412,8 @@ class OrderService:
                 raise ValueError("Order not found")
             if order["status"] == "completed":
                 raise ValueError("Completed orders must be refunded, not rejected")
+            if order.get("ranger_idempotency_key"):
+                raise ValueError("Supplier orders are resolved under Admin Panel > Supplier API")
             if order["payment_source"] == "telegram_stars":
                 await conn.execute(
                     """

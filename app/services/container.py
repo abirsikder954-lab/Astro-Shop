@@ -7,6 +7,7 @@ from app.core.config import Settings
 from app.db.pool import Database
 from app.services.broadcasts import BroadcastService
 from app.services.cache import RedisCache
+from app.services.catalog import CatalogService
 from app.services.coupons import CouponService
 from app.services.deposits import DepositService
 from app.services.orders import OrderService
@@ -41,6 +42,7 @@ class ServiceContainer:
     spin: SpinService
     stars: StarsPaymentService
     ranger: RangerService
+    catalog: CatalogService
 
 
 def build_services(settings: Settings, db: Database, cache: RedisCache) -> ServiceContainer:
@@ -76,6 +78,7 @@ def build_services(settings: Settings, db: Database, cache: RedisCache) -> Servi
         spin=spin,
         stars=stars,
         ranger=ranger,
+        catalog=CatalogService(db, ranger, products),
     )
 
 

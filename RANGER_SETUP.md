@@ -1,33 +1,55 @@
-# Ranger API Setup (Selected Products)
+# Supplier API (Ranger) Guide
 
-## Server secret
-Add `RANGER_TOKEN` to the hosting provider's server-side Secret / Environment Variables. Do not put the token in frontend JavaScript, Telegram messages, source control, or screenshots.
+## Update an existing bot
+Back up the database first. On an existing database run ONLY `python -m scripts.upgrade_supplier`.
+Do not run `scripts.init_db`: it replays old migrations that can change payment method settings.
 
-## Database
-Deploy this project, install requirements, then apply migrations:
+**Render:** push the new code to your GitHub repository, set `RANGER_TOKEN` in Environment, and set the
+web service Start Command to `python -m scripts.upgrade_supplier && <your current start command>`.
 
-```bash
-python -m scripts.init_db
-```
+**VPS:** copy the code over, run the upgrade script with your env file loaded, restart both services.
 
-This includes migration `032_ranger_selected_products.sql`.
+**Docker:** `docker-compose.yml` runs `init_db` in its `migrate` service; change that command to
+`scripts.upgrade_supplier` before `docker compose up -d --build`.
 
-## Link a product to Ranger
-1. Open Admin Panel → Products.
-2. Open the product.
-3. For a specific duration/package, use its Variant → Edit Variant form.
-4. Enter the exact Ranger `plan_id` from the live Ranger catalog and save.
-5. Leave the field blank to keep that product on Local Stock.
+For a fresh install follow `DEPLOYMENT.md`.
 
-The plan mapping is stored on each product row, so different durations can use different Ranger Plan IDs.
+## Load the catalog
+Admin web panel → **🔌 Supplier API** → **Test API Connection** → **Load Catalog**.
+Press **Refresh Catalog** to update supplier prices, stock and maintenance flags. There is no automatic refresh.
 
-## Checkout behavior
-- Ranger-linked products use Account Balance checkout. Other direct-payment and Telegram Stars choices are hidden for those products.
-- Before charging the customer, the server fetches the live catalog and verifies the plan, live price, and available quantity when the API supplies stock.
-- The customer's existing ASTRO SHOP price remains unchanged. The Ranger INR quote is stored separately for audit.
-- The server persists one unique idempotency key per checkout and submits that same key with the generation request.
-- Keys are delivered only when Ranger reports the full requested `allocated_quantity` and returns enough keys.
-- Definitive API rejection refunds the customer's ASTRO SHOP balance. Timeouts, temporary errors, partial allocation, or ambiguous outcomes leave the order pending for review. Do not place a replacement order while its outcome is uncertain.
+## Connect products and Plan IDs
+1. In *Unconnected Products*, press **Connect**.
+2. Pick the supplier product and press **Show its plans**.
+3. Choose the matching plan for each of your packages (packages left empty use Local Stock).
+4. Press **Save Connections**. Use **Edit** to change, **Delete Mapping** to remove.
 
-## Verification
-The source was syntax-compiled and the edited Jinja templates were parsed. A live Ranger transaction was not performed because no Ranger token was provided (and the token should remain in your host's secret settings).
+Packages are your existing variants. Products with the same name form one group.
+
+## How customers buy
+Same buttons as before. Connected packages accept **account balance only**. The bot checks the live
+plan (exists, not under maintenance, enough stock), charges the wallet, sends the Plan ID with a saved
+idempotency key, and delivers only when `allocated_quantity` and the key count match the order.
+Your selling price is never changed; set it yourself (supplier costs are in INR).
+
+## Buttons
+| Button | What it does |
+|---|---|
+| Load / Refresh Catalog | Downloads supplier products and plans |
+| Test API Connection | Checks your token using the balance endpoint |
+| Check Supplier Balance | Shows your supplier wallet |
+| Connect / Edit / Delete Mapping | Manages package → Plan ID links |
+| Supplier Order Status | Latest supplier history (safe fields only) |
+| Pending Orders | Retry safely, deliver keys manually, or refund the customer |
+
+## Pending orders
+Timeouts, partial allocation and unclear replies are never refunded or reordered automatically.
+Check supplier history, then use **Retry safely** (same idempotency key), **Deliver keys** or **Refund**.
+
+## Limits
+- The supplier catalog has no product descriptions; your local descriptions stay as they are.
+- No pagination is documented, so the catalog is read in one request.
+- Supplier limit is 60 requests per minute. Each purchase uses 2.
+
+## Tests
+`python -m unittest discover tests` (offline, mock supplier, no real orders).

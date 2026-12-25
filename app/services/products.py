@@ -85,7 +85,7 @@ class ProductService:
         rows = await self.db.fetch(
             f"""
             SELECT p.*, c.name AS category_name,
-                   CASE WHEN p.ranger_plan_id IS NOT NULL THEN 50 ELSE COALESCE(stock.stock_count, 0)::int END AS stock_count
+                   CASE WHEN p.ranger_plan_id IS NOT NULL THEN ranger_available(p.ranger_plan_id) ELSE COALESCE(stock.stock_count, 0)::int END AS stock_count
             FROM products p
             LEFT JOIN categories c ON c.id = p.category_id
             LEFT JOIN LATERAL (
@@ -112,7 +112,7 @@ class ProductService:
         rows = await self.db.fetch(
             """
             SELECT p.*, c.name AS category_name,
-                   CASE WHEN p.ranger_plan_id IS NOT NULL THEN 50 ELSE COALESCE(stock.stock_count, 0)::int END AS stock_count
+                   CASE WHEN p.ranger_plan_id IS NOT NULL THEN ranger_available(p.ranger_plan_id) ELSE COALESCE(stock.stock_count, 0)::int END AS stock_count
             FROM products p
             LEFT JOIN categories c ON c.id = p.category_id
             LEFT JOIN LATERAL (
@@ -140,7 +140,7 @@ class ProductService:
             row = await self.db.fetchrow(
                 """
                 SELECT p.*, c.name AS category_name,
-                       CASE WHEN p.ranger_plan_id IS NOT NULL THEN 50 ELSE COALESCE(stock.stock_count, 0)::int END AS stock_count,
+                       CASE WHEN p.ranger_plan_id IS NOT NULL THEN ranger_available(p.ranger_plan_id) ELSE COALESCE(stock.stock_count, 0)::int END AS stock_count,
                        COALESCE(reviews.rating_avg, 0)::numeric(3,2) AS rating_avg,
                        COALESCE(reviews.review_count, 0)::int AS review_count
                 FROM products p
@@ -209,7 +209,7 @@ class ProductService:
             SELECT p.*, c.name AS category_name,
                    p.price AS base_price,
                    COALESCE(custom_price.price, p.price) AS effective_price,
-                   CASE WHEN p.ranger_plan_id IS NOT NULL THEN 50 ELSE COALESCE(stock.stock_count, 0)::int END AS stock_count
+                   CASE WHEN p.ranger_plan_id IS NOT NULL THEN ranger_available(p.ranger_plan_id) ELSE COALESCE(stock.stock_count, 0)::int END AS stock_count
             FROM products p
             JOIN selected selected_product ON lower(btrim(selected_product.name)) = lower(btrim(p.name))
             LEFT JOIN categories c ON c.id = p.category_id
@@ -389,9 +389,31 @@ class ProductService:
             updates["sort_order"] = int(updates["sort_order"])
         if "ranger_plan_id" in updates:
             raw_plan = str(updates["ranger_plan_id"] or "").strip()
-            updates["ranger_plan_id"] = int(raw_plan) if raw_plan else None
-            if updates["ranger_plan_id"] is not None and updates["ranger_plan_id"] <= 0:
+            plan_id = int(raw_plan) if raw_plan else None
+            if plan_id is not None and plan_id <= 0:
                 raise ValueError("Ranger Plan ID must be a positive integer")
+            current = await self.db.fetchrow("SELECT ranger_plan_id FROM products WHERE id=$1", product_id)
+            if not current or current["ranger_plan_id"] == plan_id:
+                updates.pop("ranger_plan_id")  # unchanged
+            elif plan_id is None:
+                updates["ranger_plan_id"] = None
+            else:
+                supplier_product = await self.db.fetchval(
+                    "SELECT supplier_product_id FROM supplier_plans WHERE plan_id=$1 AND is_listed", plan_id
+                )
+                if supplier_product is None:
+                    raise ValueError("Unknown Plan ID. Open Supplier API, load the catalog, then connect.")
+                if await self.db.fetchval(
+                    "SELECT 1 FROM products WHERE ranger_plan_id=$1 AND is_active AND id<>$2", plan_id, product_id
+                ):
+                    raise ValueError("This Plan ID is already connected to another package")
+                updates["ranger_plan_id"] = plan_id
+                updates["ranger_product_id"] = supplier_product
+        if updates.get("is_active") and "ranger_plan_id" not in updates and await self.db.fetchval(
+            """SELECT 1 FROM products a JOIN products b ON b.ranger_plan_id = a.ranger_plan_id
+               AND b.id <> a.id AND b.is_active WHERE a.id = $1 AND NOT a.is_active""", product_id
+        ):
+            raise ValueError("Its supplier Plan ID is now used by another package. Clear the Plan ID first.")
         if not updates:
             existing = await self.db.fetchrow("SELECT * FROM products WHERE id = $1", product_id)
             if not existing:
@@ -802,7 +824,7 @@ class ProductService:
                    COUNT(s.id) FILTER (WHERE s.status = 'available')::int AS stock_count
             FROM products p
             LEFT JOIN stock_items s ON s.product_id = p.id
-            WHERE p.is_active
+            WHERE p.is_active AND p.ranger_plan_id IS NULL
             GROUP BY p.id
             HAVING COUNT(s.id) FILTER (WHERE s.status = 'available') <= p.low_stock_threshold
             ORDER BY stock_count ASC, p.name

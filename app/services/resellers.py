@@ -510,7 +510,8 @@ class ResellerService:
             SELECT p.*, COALESCE(rcp.custom_price, rp.reseller_price, p.price) AS price,
                    (rcp.custom_price IS NOT NULL) AS has_custom_reseller_price,
                    (rp.reseller_price IS NOT NULL) AS has_reseller_price,
-                   COUNT(s.id) FILTER (WHERE s.status = 'available')::int AS stock_count
+                   CASE WHEN p.ranger_plan_id IS NOT NULL THEN ranger_available(p.ranger_plan_id)
+                        ELSE COUNT(s.id) FILTER (WHERE s.status = 'available')::int END AS stock_count
             FROM products p
             JOIN selected selected_product ON selected_product.group_name = lower(btrim(p.name))
             LEFT JOIN reseller_prices rp
@@ -554,7 +555,8 @@ class ResellerService:
             SELECT p.*, COALESCE(rcp.custom_price, rp.reseller_price, p.price) AS price,
                    (rcp.custom_price IS NOT NULL) AS has_custom_reseller_price,
                    (rp.reseller_price IS NOT NULL) AS has_reseller_price,
-                   COUNT(s.id) FILTER (WHERE s.status = 'available')::int AS stock_count
+                   CASE WHEN p.ranger_plan_id IS NOT NULL THEN ranger_available(p.ranger_plan_id)
+                        ELSE COUNT(s.id) FILTER (WHERE s.status = 'available')::int END AS stock_count
             FROM products p
             LEFT JOIN reseller_prices rp
               ON rp.product_id = p.id AND rp.is_active

@@ -52,14 +52,23 @@ class RangerService:
             raise RangerError(f"Ranger rejected the request (HTTP {response.status_code})")
         raise RangerError(f"Ranger service error (HTTP {response.status_code})", uncertain=response.status_code >= 500)
 
+    async def catalog_raw(self) -> dict[str, Any]:
+        return await self._request("GET", "/catalog")
+
+    async def balance(self) -> dict[str, Any]:
+        return await self._request("GET", "/balance")
+
+    async def history(self) -> dict[str, Any]:
+        return await self._request("GET", "/history")
+
     async def catalog(self) -> list[dict[str, Any]]:
-        result = await self._request("GET", "/catalog")
+        result = await self.catalog_raw()
         data = result.get("data") or []
         plans: list[dict[str, Any]] = []
         for product in data:
             for variant in product.get("variants") or []:
                 if variant.get("plan_id") is not None:
-                    plans.append({**variant, "product_name": product.get("name")})
+                    plans.append({**variant, "product_name": product.get("name"), "product_id": product.get("product_id")})
             if product.get("plan_id") is not None:
                 plans.append(product)
         return plans

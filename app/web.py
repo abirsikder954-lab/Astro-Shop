@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app.admin.routes import router as admin_router
+from app.admin.supplier_routes import router as supplier_router
 from app.bot.dispatcher import build_dispatcher
 from app.core.config import get_settings
 from app.core.logging import configure_logging
@@ -73,6 +74,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
 app.state.settings = settings
 app.include_router(admin_router)
+app.include_router(supplier_router)
 
 
 @app.get("/health")

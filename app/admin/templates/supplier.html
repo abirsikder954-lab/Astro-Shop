@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Supplier API{% endblock %}
+{% block content %}
+<h1>🔌 Supplier API</h1>
+<div class="actions" style="margin-bottom:12px">
+  <a class="button" href="/admin/supplier">Catalog &amp; Connections</a>
+  <a class="button" href="/admin/supplier/orders">Pending Orders</a>
+  <a class="button" href="/admin/supplier/history">Supplier Order Status</a>
+</div>
+{% if message %}<section class="panel"><span class="badge">{{ message }}</span></section>{% endif %}
+{% if error %}<section class="panel"><span class="badge off">{{ error }}</span></section>{% endif %}
+
+{% if view == "home" %}
+<section class="panel">
+  <div class="actions">
+    <form method="post" action="/admin/supplier/sync"><button>{{ "🔄 Refresh Catalog" if supplier else "⬇️ Load Catalog" }}</button></form>
+    <form method="post" action="/admin/supplier/test"><button class="secondary">Test API Connection</button></form>
+    <form method="post" action="/admin/supplier/balance"><button class="secondary">Check Supplier Balance</button></form>
+  </div>
+  <p class="muted">Step 1: Load Catalog. Step 2: press Connect next to your product. Step 3: choose a plan for each package and Save.
+  Syncing never changes your selling prices or local stock. Supplier prices are in the supplier's currency.</p>
+  {% if pending_count %}<p><span class="badge off">{{ pending_count }} supplier order(s) need attention</span></p>{% endif %}
+  {% if duplicates %}<p><span class="badge off">Plan IDs used more than once: {{ duplicates|join(", ") }}. Please fix.</span></p>{% endif %}
+</section>
+
+{% for title, groups in [("❌ Unconnected Products", unconnected), ("✅ Connected Products", connected)] %}
+<section class="panel">
+  <h2>{{ title }} ({{ groups|length }})</h2>
+  <table>
+    <thead><tr><th>Local product</th><th>Connections (local → supplier plan)</th><th></th></tr></thead>
+    <tbody>
+    {% for g in groups %}
+      <tr>
+        <td>{{ g.name }}<br><span class="muted">{{ g.connected }}/{{ g.packages|length }} packages connected</span></td>
+        <td>{% for p in g.packages %}{{ p.variant_name or (p.duration_days ~ " days") }} → {% if p.ranger_plan_id %}Plan {{ p.ranger_plan_id }} {{ p.supplier_duration or "" }}{% if p.supplier_price is not none %} · cost {{ p.supplier_price }}{% endif %} · sell {{ p.price }}{% if p.plan_listed == false %} <span class="badge off">gone from supplier</span>{% elif p.maintenance %} <span class="badge off">maintenance</span>{% endif %}{% else %}<span class="muted">Local Stock</span>{% endif %}<br>{% endfor %}</td>
+        <td><a class="button" href="/admin/supplier/map/{{ g.id }}">{{ "Edit" if g.connected else "Connect" }}</a></td>
+      </tr>
+    {% else %}<tr><td colspan="3">None.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+
+<section class="panel">
+  <h2>Supplier Products &amp; Plans ({{ supplier|length }})</h2>
+  {% for s in supplier %}
+  <details>
+    <summary>{{ s.name }} — Product ID {{ s.product_id }}{% if not s.is_listed %} (no longer listed){% endif %}</summary>
+    <p class="muted">Code: {{ s.code or "-" }} · Category: {{ s.category or "-" }} · Description: {{ s.description or "not provided by supplier" }}</p>
+    <table>
+      <thead><tr><th>Plan</th><th>Plan ID</th><th>Price</th><th>Availability</th></tr></thead>
+      <tbody>{% for p in s.plans %}
+        <tr><td>{{ p.duration }}</td><td>{{ p.plan_id }}</td><td>{{ p.price }} {{ p.currency }}</td>
+        <td>{% if not p.is_listed %}Removed{% elif p.maintenance %}Maintenance{% elif p.stock is none %}Not reported{% else %}{{ p.stock }} in stock{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </details>
+  {% else %}<p>Press Load Catalog first.</p>{% endfor %}
+</section>
+
+{% elif view == "map" %}
+<section class="panel">
+  <h2>Connect: {{ group.name }}</h2>
+  <form method="get" action="/admin/supplier/map/{{ group.id }}" class="row">
+    <label>Supplier product
+      <select name="supplier_product_id">
+        {% for s in supplier %}<option value="{{ s.product_id }}" {% if chosen and chosen.product_id == s.product_id %}selected{% endif %}>{{ s.name }} (ID {{ s.product_id }})</option>{% endfor %}
+      </select>
+    </label>
+    <button>Show its plans</button>
+  </form>
+  {% if not supplier %}<p>Load the catalog first.</p>{% endif %}
+</section>
+{% if chosen %}
+<section class="panel">
+  <h2>Plans of {{ chosen.name }}</h2>
+  <form method="post" action="/admin/supplier/map/{{ group.id }}">
+    <input type="hidden" name="supplier_product_id" value="{{ chosen.product_id }}">
+    <table>
+      <thead><tr><th>Your package</th><th>Your price</th><th>Supplier plan</th></tr></thead>
+      <tbody>{% for p in group.packages %}
+        <tr><td>{{ p.variant_name or (p.duration_days ~ " days") }} <span class="muted">#{{ p.id }}</span></td><td>{{ p.price }}</td>
+        <td><select name="plan_{{ p.id }}">
+          <option value="">Not connected (Local Stock)</option>
+          {% for s in chosen.plans if s.is_listed %}<option value="{{ s.plan_id }}" {% if p.ranger_plan_id == s.plan_id %}selected{% endif %}>{{ s.duration }} — Plan ID {{ s.plan_id }} — {{ s.price }} {{ s.currency }}</option>{% endfor %}
+        </select></td></tr>
+      {% endfor %}</tbody>
+    </table>
+    <button>💾 Save Connections</button>
+  </form>
+</section>
+{% endif %}
+<section class="panel">
+  <form method="post" action="/admin/supplier/map/{{ group.id }}/delete" onsubmit="return confirm('Remove all supplier connections for this product?');">
+    <button class="danger">Delete Mapping</button>
+  </form>
+</section>
+
+{% elif view == "orders" %}
+<section class="panel">
+  <p>Check <a href="/admin/supplier/history"><b>Supplier Order Status</b></a> (or the supplier website) before acting.</p>
+  <p class="muted">Retry re-sends the same request with the same idempotency key. Refund only if the supplier did not charge you, or has refunded you.</p>
+</section>
+{% for o in orders %}
+<section class="panel">
+  <h2>Order #{{ o.id }} — {{ o.product_name }} {{ o.variant_name or "" }} × {{ o.quantity or 1 }}</h2>
+  <p>Customer <code>{{ o.telegram_id }}</code> · paid {{ o.total_amount }} · Plan {{ o.ranger_plan_id or "?" }} · Supplier order {{ o.ranger_order_id or "not received" }} · {{ o.ranger_status }} · allocated {{ o.ranger_allocated_quantity or 0 }}/{{ o.quantity or 1 }}</p>
+  <form method="post" action="/admin/supplier/orders/{{ o.id }}/retry">
+    <label><input type="checkbox" name="confirm" value="yes" style="width:auto"> I checked the supplier</label>
+    <button>Retry safely</button>
+  </form>
+  <details><summary>Deliver keys manually</summary>
+    <form method="post" action="/admin/supplier/orders/{{ o.id }}/deliver">
+      <textarea name="delivery_text" placeholder="Paste the keys">{{ o.delivered_payload or "" }}</textarea>
+      <label><input type="checkbox" name="confirm" value="yes" style="width:auto"> These keys are correct</label>
+      <button>Deliver and complete</button>
+    </form>
+  </details>
+  <details><summary>Refund customer</summary>
+    <form method="post" action="/admin/supplier/orders/{{ o.id }}/refund">
+      <label><input type="checkbox" name="confirm" value="yes" style="width:auto"> Supplier did not charge me, or refunded me</label>
+      <button class="danger">Refund wallet balance</button>
+    </form>
+  </details>
+</section>
+{% else %}<section class="panel">No pending supplier orders. 🎉</section>{% endfor %}
+
+{% elif view == "history" %}
+<section class="panel">
+  <h2>Latest supplier orders</h2>
+  <table>
+    <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for e in entries %}<tr>{% for c in columns %}<td>{{ e[c] if c in e else "" }}</td>{% endfor %}</tr>{% else %}<tr><td>No entries to show.</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if other %}<p class="muted">Hidden fields (not shown for safety): {{ other|join(", ") }}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

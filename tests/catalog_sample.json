@@ -1,0 +1,676 @@
+{
+  "ok": true,
+  "currency": "INR",
+  "data": [
+    {
+      "product_id": 15,
+      "code": "FLASHIOS-2",
+      "name": "FLASH IOS",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "15:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 100,
+          "your_price": 100,
+          "plan_id": 63,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "15:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 350,
+          "your_price": 350,
+          "plan_id": 65,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "15:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 200,
+          "your_price": 200,
+          "plan_id": 64,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 14,
+      "code": "DEMONXKE",
+      "name": "DEMON X KERNEL  ROOT",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "14:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 50,
+          "your_price": 50,
+          "plan_id": 58,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "14:14 DAY",
+          "duration": "14 DAY",
+          "base_price": 200,
+          "your_price": 200,
+          "plan_id": 61,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "14:3 DAY",
+          "duration": "3 DAY",
+          "base_price": 75,
+          "your_price": 75,
+          "plan_id": 59,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "14:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 300,
+          "your_price": 300,
+          "plan_id": 62,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "14:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 100,
+          "your_price": 100,
+          "plan_id": 60,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 13,
+      "code": "MYTHPANE",
+      "name": "MYTH PANEL",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "13:12H",
+          "duration": "12H",
+          "base_price": 25,
+          "your_price": 25,
+          "plan_id": 52,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "13:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 35,
+          "your_price": 35,
+          "plan_id": 53,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "13:1 H",
+          "duration": "1 H",
+          "base_price": 4,
+          "your_price": 4,
+          "plan_id": 49,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "13:15 DAY",
+          "duration": "15 DAY",
+          "base_price": 120,
+          "your_price": 120,
+          "plan_id": 56,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "13:3 DAY",
+          "duration": "3 DAY",
+          "base_price": 68,
+          "your_price": 68,
+          "plan_id": 54,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "13:3 H",
+          "duration": "3 H",
+          "base_price": 8,
+          "your_price": 8,
+          "plan_id": 50,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "13:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 180,
+          "your_price": 180,
+          "plan_id": 57,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "13:6 H",
+          "duration": "6 H",
+          "base_price": 14,
+          "your_price": 14,
+          "plan_id": 51,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "13:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 85,
+          "your_price": 85,
+          "plan_id": 55,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 12,
+      "code": "ANGRYMOO",
+      "name": "ANGRY MOOD ROOT",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "12:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 30,
+          "your_price": 30,
+          "plan_id": 45,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "12:15 DAY",
+          "duration": "15 DAY",
+          "base_price": 120,
+          "your_price": 120,
+          "plan_id": 47,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "12:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 200,
+          "your_price": 200,
+          "plan_id": 48,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "12:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 70,
+          "your_price": 70,
+          "plan_id": 46,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 11,
+      "code": "HIJIDIDI",
+      "name": "HIJI DIDI ROOT",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "11:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 45,
+          "your_price": 45,
+          "plan_id": 41,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "11:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 380,
+          "your_price": 380,
+          "plan_id": 43,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "11:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 150,
+          "your_price": 150,
+          "plan_id": 42,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 10,
+      "code": "PRIMEHOO",
+      "name": "PRIME HOOK NONROOT",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "10:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 20,
+          "your_price": 20,
+          "plan_id": 37,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "10:10 DAY",
+          "duration": "10 DAY",
+          "base_price": 120,
+          "your_price": 120,
+          "plan_id": 40,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "10:3 DAY",
+          "duration": "3 DAY",
+          "base_price": 40,
+          "your_price": 40,
+          "plan_id": 38,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "10:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 80,
+          "your_price": 80,
+          "plan_id": 39,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 8,
+      "code": "ROYALXEX",
+      "name": "ROYAL X EXTERNAL IOS",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "8:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 50,
+          "your_price": 50,
+          "plan_id": 31,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "8:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 250,
+          "your_price": 250,
+          "plan_id": 33,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "8:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 120,
+          "your_price": 120,
+          "plan_id": 32,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 7,
+      "code": "SPIDERRO",
+      "name": "SPIDER ROOT ANDROID",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "7:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 25,
+          "your_price": 25,
+          "plan_id": 27,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "7:15 DAY",
+          "duration": "15 DAY",
+          "base_price": 70,
+          "your_price": 70,
+          "plan_id": 29,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "7:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 100,
+          "your_price": 100,
+          "plan_id": 30,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "7:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 50,
+          "your_price": 50,
+          "plan_id": 28,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 6,
+      "code": "REZZX",
+      "name": "REZZX",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "6:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 75,
+          "your_price": 75,
+          "plan_id": 23,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "6:1 HOUR",
+          "duration": "1 HOUR",
+          "base_price": 5,
+          "your_price": 5,
+          "plan_id": 18,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "6:10 DAY",
+          "duration": "10 DAY",
+          "base_price": 260,
+          "your_price": 260,
+          "plan_id": 26,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "6:12 HOUR",
+          "duration": "12 HOUR",
+          "base_price": 45,
+          "your_price": 45,
+          "plan_id": 22,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "6:2 HOUR",
+          "duration": "2 HOUR",
+          "base_price": 10,
+          "your_price": 10,
+          "plan_id": 19,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "6:3 DAY",
+          "duration": "3 DAY",
+          "base_price": 145,
+          "your_price": 145,
+          "plan_id": 24,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "6:3 HOUR",
+          "duration": "3 HOUR",
+          "base_price": 15,
+          "your_price": 15,
+          "plan_id": 20,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "6:6 HOUR",
+          "duration": "6 HOUR",
+          "base_price": 20,
+          "your_price": 20,
+          "plan_id": 21,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "6:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 215,
+          "your_price": 215,
+          "plan_id": 25,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 5,
+      "code": "DRIPWIRE",
+      "name": "DRIP WIRE",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "5:3H",
+          "duration": "3H",
+          "base_price": 8,
+          "your_price": 8,
+          "plan_id": 12,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "5:6H",
+          "duration": "6H",
+          "base_price": 14,
+          "your_price": 14,
+          "plan_id": 13,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "5:12H",
+          "duration": "12H",
+          "base_price": 23,
+          "your_price": 23,
+          "plan_id": 14,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "5:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 35,
+          "your_price": 35,
+          "plan_id": 15,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "5:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 260,
+          "your_price": 260,
+          "plan_id": 17,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "5:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 120,
+          "your_price": 120,
+          "plan_id": 16,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 4,
+      "code": "VINTAGEI",
+      "name": "VINTAGE IOS",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "4:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 60,
+          "your_price": 60,
+          "plan_id": 9,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "4:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 250,
+          "your_price": 250,
+          "plan_id": 11,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "4:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 120,
+          "your_price": 120,
+          "plan_id": 10,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 3,
+      "code": "ONFIREEX",
+      "name": "ON FIRE EXTERNAL",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "3:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 40,
+          "your_price": 20,
+          "plan_id": 5,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "3:1 HOUR",
+          "duration": "1 HOUR",
+          "base_price": 8,
+          "your_price": 4,
+          "plan_id": 8,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "3:15 DAY",
+          "duration": "15 DAY",
+          "base_price": 150,
+          "your_price": 75,
+          "plan_id": 44,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "3:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 200,
+          "your_price": 100,
+          "plan_id": 7,
+          "maintenance": false,
+          "stock": null
+        },
+        {
+          "variant_id": "3:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 120,
+          "your_price": 60,
+          "plan_id": 6,
+          "maintenance": false,
+          "stock": null
+        }
+      ]
+    },
+    {
+      "product_id": 2,
+      "code": "APPLECER",
+      "name": "APPLE CERTIFICATE ESIGN/GBOX",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "2:1 YEAR",
+          "duration": "1 YEAR",
+          "base_price": 165,
+          "your_price": 165,
+          "plan_id": 4,
+          "maintenance": false,
+          "stock": 2
+        }
+      ]
+    },
+    {
+      "product_id": 1,
+      "code": "AIRLIFTE",
+      "name": "AIRLIFT EXTERNAL",
+      "category": "",
+      "variants": [
+        {
+          "variant_id": "1:1 DAY",
+          "duration": "1 DAY",
+          "base_price": 40,
+          "your_price": 40,
+          "plan_id": 1,
+          "maintenance": false,
+          "stock": 95
+        },
+        {
+          "variant_id": "1:30 DAY",
+          "duration": "30 DAY",
+          "base_price": 200,
+          "your_price": 200,
+          "plan_id": 3,
+          "maintenance": false,
+          "stock": 87
+        },
+        {
+          "variant_id": "1:7 DAY",
+          "duration": "7 DAY",
+          "base_price": 120,
+          "your_price": 120,
+          "plan_id": 2,
+          "maintenance": false,
+          "stock": 83
+        }
+      ]
+    }
+  ]
+}

@@ -558,6 +558,9 @@ async def checkout_quantity(message: Message, state: FSMContext, db_user: dict, 
         services.payments.active(),
         services.stars.config(),
     )
+    if product.get("ranger_plan_id") is not None:
+        methods = []
+        stars_config = dict(stars_config) | {"enabled": False}
     await state.update_data(quantity=quantity, total=str(total))
     await state.set_state(CheckoutStates.payment)
     await message.answer(
@@ -769,7 +772,7 @@ async def checkout_payment(
         await callback.answer()
         purchase_lock = services.cache.key("purchase", "confirm", db_user["id"], product_id)
         if services.cache.client is not None:
-            acquired = await services.cache.client.set(purchase_lock, "1", nx=True, ex=15)
+            acquired = await services.cache.client.set(purchase_lock, "1", nx=True, ex=90)
             if not acquired:
                 await callback.answer()
                 return
@@ -800,7 +803,7 @@ async def checkout_payment(
                     reply_markup=back_to_menu_keyboard(),
                 )
             else:
-                await callback.answer(str(exc), show_alert=True)
+                await _edit_or_answer(callback.message, f"❌ {html.escape(str(exc))}", reply_markup=back_to_menu_keyboard())
             if services.cache.client is not None:
                 await services.cache.delete(purchase_lock)
             return
