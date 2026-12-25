@@ -16,5 +16,5 @@ RUN chown -R botuser:botuser /app
 USER botuser
 
 EXPOSE 8000
-CMD ["uvicorn", "app.web:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "python -m scripts.init_db && exec uvicorn app.web:app --host 0.0.0.0 --port ${PORT:-8000}"]
 
