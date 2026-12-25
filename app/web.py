@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import Update
+from aiogram.types import BotCommand, Update
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
@@ -61,6 +61,13 @@ async def lifespan(app: FastAPI):
     bot.session.middleware(PremiumEmojiMiddleware(services.emojis))
     dispatcher = build_dispatcher(services)
     await _set_webhook_with_retry(bot, dispatcher)
+    try:  # shows the blue "Menu" button next to the message box
+        await bot.set_my_commands([
+            BotCommand(command="menu", description="Main menu"),
+            BotCommand(command="cancel", description="Cancel current action"),
+        ])
+    except Exception as exc:
+        logger.warning("SET_COMMANDS_FAILED error=%s", type(exc).__name__)
     app.state.settings = settings
     app.state.db = db
     app.state.cache = cache

@@ -8,7 +8,7 @@ from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import InlineKeyboardMarkup
 
-from app.services.emojis import apply_html, split_button
+from app.services.emojis import apply_html, button_style, split_button
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +33,14 @@ def decorate(method: Any, mapping: dict[str, str]) -> Any:
             buttons = []
             for button in row:
                 text, emoji_id = split_button(button.text, mapping)
+                changes: dict[str, Any] = {}
                 if emoji_id:
-                    button = button.model_copy(update={"text": text, "icon_custom_emoji_id": emoji_id})
+                    changes = {"text": text, "icon_custom_emoji_id": emoji_id}
+                style = button_style(text)
+                if style and not getattr(button, "style", None):
+                    changes["style"] = style
+                if changes:
+                    button = button.model_copy(update=changes)
                     touched = True
                 buttons.append(button)
             rows.append(buttons)

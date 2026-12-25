@@ -12,7 +12,7 @@ _PROTECTED = re.compile(r"(<code\b.*?</code>|<pre\b.*?</pre>|<tg-emoji\b.*?</tg-
 
 def clean_emoji(value: str) -> str:
     emoji = (value or "").strip().replace(_VS, "")
-    if not emoji or len(emoji) > 16 or any(c.isalnum() or c.isspace() or c in "<>&\"'" for c in emoji):
+    if not emoji or len(emoji) > 16 or any((c.isalnum() and c != "\u2139") or c.isspace() or c in "<>&\"'" for c in emoji):
         raise ValueError("Enter exactly one normal emoji")
     return emoji
 
@@ -59,6 +59,18 @@ def split_button(text: str, mapping: dict[str, str]) -> tuple[str, str | None]:
             if rest and emoji_id:
                 return rest, emoji_id
     return text, None
+
+
+def button_style(label: str) -> str | None:
+    """Button colour: green = buy/pay, red = cancel, plain = navigation info, blue = the rest."""
+    words = set(re.findall(r"[a-z]+", (label or "").lower()))
+    if words & {"cancel", "delete", "reject", "remove"}:
+        return "danger"
+    if words & {"profile", "about", "back", "menu"}:
+        return None
+    if words & {"buy", "confirm", "pay"} or {"shop", "now"} <= words or {"add", "balance"} <= words:
+        return "success"
+    return "primary"
 
 
 class EmojiService:

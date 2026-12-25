@@ -35,7 +35,7 @@ _stub("pydantic", Field=lambda *a, **k: None, field_validator=lambda *a, **k: (l
 _stub("pydantic_settings", BaseSettings=object, SettingsConfigDict=dict)
 
 from app.services.catalog import check_mapping, parse_catalog, plan_import
-from app.services.emojis import apply_html, clean_emoji, clean_id, split_button
+from app.services.emojis import apply_html, button_style, clean_emoji, clean_id, split_button
 from app.services.orders import OrderService
 from app.services.ranger import RangerError
 
@@ -96,6 +96,13 @@ class EmojiTests(unittest.TestCase):
         self.assertEqual(split_button("\U0001F6D2 Shop Now", self.MAP), ("Shop Now", "5368324170671202286"))
         self.assertEqual(split_button("Back", self.MAP), ("Back", None))
         self.assertEqual(split_button("\U0001F6D2", self.MAP), ("\U0001F6D2", None))
+
+    def test_button_colours_match_reference(self):
+        wanted = {"Shop Now": "success", "My Orders": "primary", "Profile": None, "Add Balance": "success",
+                  "Referral": "primary", "Lucky Spin": "primary", "Support Center": "primary", "About": None,
+                  "Cancel": "danger"}
+        self.assertEqual({label: button_style(label) for label in wanted}, wanted)
+        self.assertEqual(clean_emoji("\u2139\ufe0f"), "\u2139")
 
     def test_bad_input(self):
         for bad in ("", "abc", "<b>"):
