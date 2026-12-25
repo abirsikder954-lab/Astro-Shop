@@ -34,7 +34,7 @@ _stub("redis.asyncio")
 _stub("pydantic", Field=lambda *a, **k: None, field_validator=lambda *a, **k: (lambda f: f))
 _stub("pydantic_settings", BaseSettings=object, SettingsConfigDict=dict)
 
-from app.services.catalog import check_mapping, parse_catalog
+from app.services.catalog import check_mapping, parse_catalog, plan_import
 from app.services.orders import OrderService
 from app.services.ranger import RangerError
 
@@ -60,6 +60,26 @@ class CatalogTests(unittest.TestCase):
                                   ({9: 63}, set()), ({1: 15}, set())):
             with self.assertRaises(ValueError):
                 check_mapping(15, assignments, {1, 2}, owners, used)
+
+
+class ImportTests(unittest.TestCase):
+    def supplier(self):
+        products, plans = parse_catalog(SAMPLE)
+        return [dict(p, plans=[dict(x, is_listed=True) for x in plans
+                               if x["supplier_product_id"] == p["product_id"]]) for p in products]
+
+    def test_empty_shop_gets_every_plan(self):
+        actions = plan_import(self.supplier(), [])
+        self.assertEqual([a["action"] for a in actions], ["create"] * 62)
+        hourly = next(a for a in actions if a["plan"]["plan_id"] == 49)
+        self.assertEqual((hourly["days"], hourly["variant_name"]), (1, "1 H"))
+
+    def test_existing_packages_are_reused_and_stock_is_kept(self):
+        row = {"id": 1, "name": "Flash  iOS", "variant_name": None, "duration_days": 1,
+               "is_active": True, "ranger_plan_id": None, "stock": 0}
+        stocked = dict(row, id=2, duration_days=7, stock=5)
+        actions = {a["plan"]["plan_id"]: a["action"] for a in plan_import(self.supplier(), [row, stocked])}
+        self.assertEqual((actions[63], actions[64], actions[65]), ("connect", "skip", "create"))
 
 
 class FakeDB:

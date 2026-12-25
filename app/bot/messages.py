@@ -387,6 +387,7 @@ def purchase_success_text(
     new_balance: Any | None = None,
     payment_method: str | None = None,
     transaction_id: str | None = None,
+    variant_name: str | None = None,
 ) -> str:
     if payment_source == "direct":
         payment_block = (
@@ -404,7 +405,7 @@ def purchase_success_text(
         f"{DIVIDER}\n\n"
         "📦 <b>Order Details</b>\n"
         f"├ 📱 <b>Product:</b> <b>{html.escape(product_name)}</b>\n"
-        f"├ ⏱ <b>Duration:</b> <b>{duration_label(duration_days)}</b>\n"
+        f"├ ⏱ <b>Duration:</b> <b>{html.escape(variant_name) if variant_name else duration_label(duration_days)}</b>\n"
         f"├ 📦 <b>Quantity:</b> <b>{quantity}</b>\n"
         f"└ 💵 <b>Total Paid:</b> <b>${money(total_paid)}</b>\n\n"
         f"{payment_block}\n\n"

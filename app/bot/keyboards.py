@@ -155,7 +155,7 @@ def products_keyboard(products: list[dict[str, Any]], category_id: int | None = 
 def product_plan_keyboard(plans: list[dict[str, Any]], product_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     for plan in plans:
-        label = _duration_label(plan.get("duration_days"))
+        label = str(plan.get("variant_name") or _duration_label(plan.get("duration_days")))
         action = "buy" if int(plan.get("stock_count") or 0) > 0 else "soldout"
         builder.button(
             text=_buy_plan_button_text(label, plan.get("price")),

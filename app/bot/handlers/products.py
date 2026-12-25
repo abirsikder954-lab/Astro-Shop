@@ -312,7 +312,7 @@ def _product_plan_text(product: dict, plans: list[dict]) -> str:
         child = " " if index == len(plans) - 1 else "│"
         lines.extend(
             [
-                f"{branch} ⏱ <b>{_duration_label(plan.get('duration_days'))}</b>",
+                f"{branch} ⏱ <b>{plan.get('variant_name') or _duration_label(plan.get('duration_days'))}</b>",
                 f"{child} ├ <b>{_stock_status(plan)}</b>",
                 f"{child} └ 💰 <b>${money(plan.get('price'))}</b>",
                 "",
@@ -327,7 +327,7 @@ def _payment_page_text(product: dict, amount: Decimal, balance: Decimal) -> str:
         "<b>💳 ASTRO SHOP PAYMENT</b>\n"
         f"{DIVIDER}\n\n"
         f"🎮 <b>{html.escape(product['name'])}</b>\n"
-        f"⏱ <b>Duration:</b> <b>{_duration_label(product.get('duration_days'))}</b>\n"
+        f"⏱ <b>Duration:</b> <b>{product.get('variant_name') or _duration_label(product.get('duration_days'))}</b>\n"
         f"💰 <b>Price:</b> <b>${amount}</b>\n\n"
         f"💵 <b>Your Balance:</b> <b>${balance}</b>\n\n"
         "<b>💰 CHOOSE PAYMENT:</b>"
@@ -339,7 +339,7 @@ def _balance_confirm_text(product: dict, total: Decimal, balance: Decimal) -> st
         "<b>⚠️ CONFIRM PURCHASE</b>\n"
         f"{DIVIDER}\n\n"
         f"📦 <b>Product:</b> <b>{html.escape(product['name'])}</b>\n"
-        f"⏱ <b>Duration:</b> <b>{_duration_label(product.get('duration_days'))}</b>\n"
+        f"⏱ <b>Duration:</b> <b>{product.get('variant_name') or _duration_label(product.get('duration_days'))}</b>\n"
         f"💰 <b>Price:</b> <b>${total}</b>\n\n"
         f"💵 <b>Current Balance:</b> <b>${balance}</b>\n"
         f"💳 <b>New Balance:</b> <b>${(balance - total).quantize(Decimal('0.01'))}</b>"
@@ -900,7 +900,7 @@ async def _show_direct_payment_instructions(
         services,
         "bot.payment.direct_instruction_text",
         product=product["name"],
-        duration=_duration_label(product.get("duration_days")),
+        duration=product.get("variant_name") or _duration_label(product.get("duration_days")),
         method=method["name"],
         method_emoji=payment_method_emoji(method),
         method_label=payment_method_label(method["name"]),
@@ -1199,7 +1199,7 @@ async def _finish_direct_payment(message: Message, state: FSMContext, db_user: d
         method=topup["method"],
         transaction_id=topup["transaction_id"],
         product=order.get("product_name", ""),
-        duration=_duration_label(order.get("duration_days")),
+        duration=order.get("variant_name") or _duration_label(order.get("duration_days")),
     )
     await _edit_or_answer(target, text, reply_markup=payment_submitted_keyboard())
     asyncio.create_task(
@@ -1275,6 +1275,7 @@ async def _send_purchase_success(target: Message, order: dict, services: Service
             duration_days=order.get("duration_days"),
             quantity=int(order.get("quantity") or 1),
             total_paid=order["total_amount"],
+            variant_name=order.get("variant_name"),
             delivered_payload=order.get("delivered_payload"),
             payment_source="direct" if direct else "balance",
             new_balance=order.get("new_balance"),

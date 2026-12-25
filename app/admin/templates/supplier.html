@@ -23,6 +23,16 @@
   {% if duplicates %}<p><span class="badge off">Plan IDs used more than once: {{ duplicates|join(", ") }}. Please fix.</span></p>{% endif %}
 </section>
 
+<section class="panel">
+  <h2>➕ Add all supplier products to the shop</h2>
+  <form method="post" action="/admin/supplier/import" class="row">
+    <label>Price multiplier (your price = supplier price × this)<input name="multiplier" placeholder="e.g. 1.3" required></label>
+    <label><input type="checkbox" name="confirm" value="yes" style="width:auto"> Put them on sale now</label>
+    <button>Add all and connect</button>
+  </form>
+  <p class="muted">Shop currency: {{ settings.currency if settings else "" }}. Supplier prices are INR. If your shop is not in INR, the multiplier must include the exchange rate.</p>
+</section>
+
 {% for title, groups in [("❌ Unconnected Products", unconnected), ("✅ Connected Products", connected)] %}
 <section class="panel">
   <h2>{{ title }} ({{ groups|length }})</h2>

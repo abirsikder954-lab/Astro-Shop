@@ -1,6 +1,7 @@
 """Supplier catalog sync and local package <-> supplier plan mapping."""
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -89,6 +90,54 @@ def check_mapping(
         chosen.add(plan_id)
 
 
+_UNIT_HOURS = {"H": 1, "HR": 1, "HOUR": 1, "D": 24, "DAY": 24, "MONTH": 720, "YEAR": 8760}
+
+
+def duration_hours(label: str | None) -> int | None:
+    match = re.fullmatch(r"\s*(\d+)\s*([A-Za-z]+?)S?\s*", label or "")
+    if not match or match.group(2).upper() not in _UNIT_HOURS:
+        return None
+    return int(match.group(1)) * _UNIT_HOURS[match.group(2).upper()]
+
+
+def _name_key(name: str) -> str:
+    return " ".join(name.split()).lower()
+
+
+def plan_import(supplier: list[dict], local: list[dict]) -> list[dict]:
+    """Decide, for every listed supplier plan, whether to connect, create or skip."""
+    taken = {row["ranger_plan_id"] for row in local if row["ranger_plan_id"]}
+    groups: dict[str, list[dict]] = {}
+    for row in local:
+        if row["is_active"]:
+            groups.setdefault(_name_key(row["name"]), []).append(row)
+    actions = []
+    for product in supplier:
+        rows = groups.get(_name_key(product["name"]), [])
+        used: set[int] = set()
+        for plan in product["plans"]:
+            if not plan["is_listed"] or plan["plan_id"] in taken or plan["price"] is None:
+                continue
+            hours = duration_hours(plan["duration"])
+            match = next((r for r in rows if r["id"] not in used and hours is not None and hours == (
+                duration_hours(r["variant_name"]) or r["duration_days"] * 24)), None)
+            base = {"plan": plan, "product": product}
+            if match:
+                used.add(match["id"])
+                # Never switch a package away from keys you already own.
+                skip = match["ranger_plan_id"] or match["stock"]
+                actions.append(base | {"action": "skip" if skip else "connect", "row": match})
+            else:
+                whole_days = hours is not None and hours % 24 == 0
+                actions.append(base | {
+                    "action": "create",
+                    "row": rows[0] if rows else None,
+                    "days": hours // 24 if whole_days else 1,
+                    "variant_name": None if whole_days else plan["duration"].title(),
+                })
+    return actions
+
+
 class CatalogService:
     def __init__(self, db: Any, ranger: Any, products: Any):
         self.db = db
@@ -134,6 +183,45 @@ class CatalogService:
             "price_changes": sum(1 for p in plans if p["plan_id"] in old and old[p["plan_id"]] != p["price"]),
             "removed": len(set(old) - {p["plan_id"] for p in plans}),
         }
+
+    async def import_all(self, multiplier: Decimal) -> dict[str, int]:
+        """Add every supplier plan to the shop and connect it. Existing prices are not changed."""
+        if not multiplier.is_finite() or multiplier <= 0:
+            raise ValueError("Enter a number greater than 0")
+        await self.sync()
+        counts = {"create": 0, "connect": 0, "skip": 0}
+        async with self.db.transaction() as conn:
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtext('supplier_catalog'))")
+            local = rows_to_dicts(await conn.fetch(
+                """SELECT p.*, (SELECT COUNT(*)::int FROM stock_items s
+                          WHERE s.product_id=p.id AND s.status='available') AS stock FROM products p"""
+            ))
+            for item in plan_import(await self.supplier_catalog(), local):
+                plan, product, row = item["plan"], item["product"], item["row"]
+                if item["action"] == "connect":
+                    await conn.execute(
+                        "UPDATE products SET ranger_plan_id=$2, ranger_product_id=$3, updated_at=now() WHERE id=$1",
+                        row["id"], plan["plan_id"], product["product_id"],
+                    )
+                elif item["action"] == "create":
+                    price = max((plan["price"] * multiplier).quantize(Decimal("0.01")), Decimal("0.01"))
+                    name = row["name"] if row else " ".join(product["name"].split())
+                    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "item"
+                    inserted = await conn.fetchval(
+                        """INSERT INTO products (category_id, name, slug, image_url, description, price,
+                               duration_days, variant_name, ranger_plan_id, ranger_product_id)
+                           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                           ON CONFLICT (slug) DO NOTHING RETURNING id""",
+                        row["category_id"] if row else None, name, f"{slug}-p{plan['plan_id']}",
+                        row["image_url"] if row else None, row["description"] if row else name, price,
+                        item["days"], item["variant_name"], plan["plan_id"], product["product_id"],
+                    )
+                    if not inserted:
+                        counts["skip"] += 1
+                        continue
+                counts[item["action"]] += 1
+        await self.products._invalidate_products()
+        return counts
 
     async def supplier_catalog(self) -> list[dict]:
         products = rows_to_dicts(await self.db.fetch("SELECT * FROM supplier_products ORDER BY is_listed DESC, name"))

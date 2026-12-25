@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from urllib.parse import quote
 
@@ -58,6 +59,21 @@ async def sync(request: Request) -> Any:
     await _log_admin(request, "supplier_catalog_sync", "supplier", None, r)
     return _back(message=f"Catalog synced: {r['products']} products, {r['plans']} plans. New: {r['new']}, "
                          f"price changes: {r['price_changes']}, removed: {r['removed']}.")
+
+
+@router.post("/import", response_model=None)
+async def import_all(request: Request, multiplier: str = Form(""), confirm: str = Form("")) -> Any:
+    await _require_admin(request)
+    try:
+        if confirm != "yes":
+            raise ValueError("Tick the confirmation box first")
+        r = await _services(request).catalog.import_all(Decimal(multiplier.strip()))
+    except InvalidOperation:
+        return _back(error="Enter the price multiplier as a number, for example 1.3")
+    except (ValueError, RangerError) as exc:
+        return _back(error=str(exc))
+    await _log_admin(request, "supplier_import_all", "supplier", None, r | {"multiplier": multiplier})
+    return _back(message=f"Added {r['create']} packages, connected {r['connect']} existing, skipped {r['skip']}.")
 
 
 @router.post("/test", response_model=None)
@@ -163,6 +179,7 @@ async def _send_keys(request: Request, order: dict) -> str:
         text = purchase_success_text(
             product_name=order["product_name"], duration_days=order["duration_days"],
             quantity=int(order["quantity"] or 1), total_paid=order["total_amount"],
+            variant_name=order["variant_name"],
             delivered_payload=order["delivered_payload"], payment_source="balance",
             new_balance=order["balance"], payment_method=order["payment_method"], transaction_id=None,
         )
