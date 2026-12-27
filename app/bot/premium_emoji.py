@@ -26,7 +26,7 @@ def rewrite(method: Any, pairs: list) -> Any:
     markup = getattr(method, "reply_markup", None)
     if isinstance(markup, InlineKeyboardMarkup):
         updates["reply_markup"] = InlineKeyboardMarkup(inline_keyboard=[
-            [b.model_copy(update={"text": replace_text(b.text, pairs) or b.text}) for b in row]
+            [b.model_copy(update={"text": replace_text(b.text, pairs).strip() or b.text}) for b in row]
             for row in markup.inline_keyboard])
     return method.model_copy(update=updates) if updates else method
 
@@ -55,7 +55,7 @@ def decorate(method: Any, mapping: dict[str, str]) -> Any:
                 if emoji_id:
                     changes = {"text": text, "icon_custom_emoji_id": emoji_id}
                 style = button_style(text)
-                if style and not getattr(button, "style", None):
+                if style and not getattr(button, "style", None) and not (button.callback_data or "").startswith("cm:"):
                     changes["style"] = style
                 if changes:
                     button = button.model_copy(update=changes)
@@ -75,7 +75,7 @@ class PremiumEmojiMiddleware(BaseRequestMiddleware):
     async def __call__(self, make_request: Any, bot: Any, method: Any) -> Any:
         try:
             design = await self.menu.get()
-            decorated = decorate(rewrite(redesign(method, design), design.get("replace", [])), await self.emojis.mapping())
+            decorated = decorate(rewrite(redesign(method, design), design.get("replace", []) + [[v, ""] for e in design.get("removed", []) for v in (e + "\ufe0f", e)]), await self.emojis.mapping())
         except Exception as exc:  # emoji must never stop a message
             logger.warning("PREMIUM_EMOJI_SKIPPED error=%s", type(exc).__name__ if not isinstance(exc, ValueError) else exc)
             decorated, design = method, {}

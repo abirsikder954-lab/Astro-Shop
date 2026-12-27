@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-from aiogram.types import InlineKeyboardMarkup, Message
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from app.bot.keyboards import MenuCallback, ResellerCallback
 from app.services.menu_design import rich_text
@@ -20,13 +20,16 @@ def _action(data: str | None) -> str | None:
 def redesign(method: Any, design: dict) -> Any:
     markup = getattr(method, "reply_markup", None)
     buttons = design.get("buttons") or {}
-    if not buttons or not isinstance(markup, InlineKeyboardMarkup):
+    custom, hidden = design.get("custom") or [], set(design.get("hidden") or [])
+    if not (buttons or custom or hidden) or not isinstance(markup, InlineKeyboardMarkup):
         return method
     flat = [b for row in markup.inline_keyboard for b in row]
     if not {"shop", "profile"} <= {_action(b.callback_data) for b in flat}:
         return method  # only the main menu is redesigned
     rows: dict[int, list] = {}
     for button in flat:
+        if _action(button.callback_data) in hidden:
+            continue
         conf = buttons.get(_action(button.callback_data), {})
         changes: dict[str, Any] = {}
         if conf.get("label"):
@@ -40,6 +43,17 @@ def redesign(method: Any, design: dict) -> Any:
         if conf.get("color"):
             changes["style"] = None if conf["color"] == "none" else conf["color"]
         rows.setdefault(conf.get("row") or 99, []).append(button.model_copy(update=changes))
+    for extra in custom:
+        fields: dict[str, Any] = {"text": extra["label"]}
+        if extra["kind"] == "url":
+            fields["url"] = extra["value"]
+        else:
+            fields["callback_data"] = f"cm:{extra['id']}"
+        if extra.get("icon"):
+            fields["icon_custom_emoji_id"] = extra["icon"]
+        if extra.get("color") != "none":
+            fields["style"] = extra.get("color")
+        rows.setdefault(extra.get("row") or 99, []).append(InlineKeyboardButton(**fields))
     keyboard = [rows[number] for number in sorted(rows)]
     return method.model_copy(update={"reply_markup": InlineKeyboardMarkup(inline_keyboard=keyboard)})
 

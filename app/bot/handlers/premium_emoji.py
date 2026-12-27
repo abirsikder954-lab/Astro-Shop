@@ -1,12 +1,14 @@
 """Admin tools for premium emoji: forward a message, /emoji, or /pack."""
 from __future__ import annotations
 
+import html
 import logging
 
 from aiogram import F, Router
 from aiogram.filters import Command, StateFilter
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 
+from app.bot.keyboards import back_to_menu_keyboard
 from app.services.container import ServiceContainer
 from app.services.emojis import clean_emoji
 
@@ -89,3 +91,12 @@ async def copy_from_forwarded(message: Message, services: ServiceContainer) -> N
     if not _is_admin(message, services) or not found:
         return
     await message.answer(await _save_all(services, [(e.extract_from(text), e.custom_emoji_id) for e in found]))
+
+
+@router.callback_query(F.data.startswith("cm:"))
+async def custom_menu_button(callback: CallbackQuery, services: ServiceContainer) -> None:
+    design = await services.menu.get()
+    item = next((c for c in design.get("custom", []) if f"cm:{c['id']}" == callback.data), None)
+    await callback.answer(None if item else "This button was removed.")
+    if item and callback.message:
+        await callback.message.answer(html.escape(item["value"]), reply_markup=back_to_menu_keyboard())

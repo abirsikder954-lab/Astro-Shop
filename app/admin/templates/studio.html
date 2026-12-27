@@ -11,10 +11,15 @@
 {% endfor %}</textarea>
   </section>
   <section class="panel">
+    <h2>➕ Add emoji</h2>
+    <label>Normal emoji<input name="new_emoji"></label>
+    <label>Premium ID<input name="new_id" inputmode="numeric"></label>
+  </section>
+  <section class="panel">
     <h2>All emoji ({{ emojis|length }})</h2>
     <p class="muted">Paste a premium emoji ID next to an emoji. Empty = normal emoji.</p>
     <table>{% for e in emojis %}
-      <tr><td style="font-size:1.5em">{{ e }}</td><td><input name="e_{{ e }}" inputmode="numeric" value="{{ saved.get(e, '') }}" placeholder="Premium ID"></td></tr>{% endfor %}
+      <tr><td style="font-size:1.5em">{{ e }}</td><td><input name="e_{{ e }}" inputmode="numeric" value="{{ saved.get(e, '') }}" placeholder="Premium ID"><label><input type="checkbox" name="x_{{ e }}" value="1" style="width:auto" {% if e in removed %}checked{% endif %}> Remove from bot</label></td></tr>{% endfor %}
     </table>
   </section>
   <button>💾 Save all</button>

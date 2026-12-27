@@ -40,7 +40,7 @@ async def studio(request: Request, message: str = "") -> Any:
     design = await services.menu.get()
     return templates.TemplateResponse(request, "studio.html", _ctx(
         request, emojis=list(dict.fromkeys([*saved, *bot_emojis()])), saved=saved,
-        replacements=design.get("replace", []), message=message))
+        replacements=design.get("replace", []), removed=design.get("removed", []), message=message))
 
 
 @router.post("/studio", response_model=None)
@@ -68,7 +68,14 @@ async def studio_save(request: Request) -> Any:
         old, arrow, new = line.partition("=>")
         if arrow and old.strip():
             pairs.append([old.strip(), new.strip()])
-    await services.menu.save(dict(await services.menu.get()) | {"replace": pairs})
+    await services.menu.save(dict(await services.menu.get()) | {
+        "replace": pairs, "removed": [k[2:] for k in form if k.startswith("x_")]})
+    new_emoji, new_id = str(form.get("new_emoji") or "").strip(), str(form.get("new_id") or "").strip()
+    if new_emoji or new_id:
+        try:
+            await services.emojis.save(new_emoji, clean_id(new_id))
+        except ValueError:
+            bad += 1
     await _log_admin(request, "studio_save", "studio", None)
     return _go("studio", f"Saved. {bad} invalid ID(s) skipped." if bad else "Saved.")
 

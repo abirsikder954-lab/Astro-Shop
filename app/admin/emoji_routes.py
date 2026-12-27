@@ -107,7 +107,39 @@ async def menu_save(request: Request) -> Any:
             "color": color if color in COLORS else default_color,
             "icon": icon if icon.isdigit() else "",
         }
-    await _services(request).menu.save(dict(await _services(request).menu.get()) | {"buttons": buttons, "bubble": form.get("bubble") == "yes"})
+    await _services(request).menu.save(dict(await _services(request).menu.get()) | {"buttons": buttons, "bubble": form.get("bubble") == "yes",
+                                                          "hidden": [a for a, *_ in BUTTONS if form.get(f"hide_{a}") == "yes"]})
     await _log_admin(request, "menu_design_save", "menu", None)
     return RedirectResponse("/admin/emoji/menu?message=Saved.%20Send%20/start%20in%20the%20bot.",
                             status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/menu/add", response_model=None)
+async def menu_add(request: Request, label: str = Form(""), kind: str = Form("text"), value: str = Form(""),
+                   color: str = Form("primary"), row: int = Form(8), icon: str = Form("")) -> Any:
+    await _require_admin(request)
+    label, value, icon = label.strip()[:40], value.strip()[:3000], icon.strip()
+    menu = _services(request).menu
+    design = dict(await menu.get())
+    custom = list(design.get("custom", []))
+    if not label or not value or (kind == "url" and not value.startswith(("https://", "http://", "tg://"))):
+        note = "Not added: fill in the name and a valid link or text."
+    elif len(custom) >= 20:
+        note = "Not added: 20 new buttons is the limit."
+    else:
+        custom.append({"id": max((c["id"] for c in custom), default=0) + 1, "label": label,
+                       "kind": "url" if kind == "url" else "text", "value": value,
+                       "color": color if color in COLORS else "primary", "row": min(max(row, 1), 19),
+                       "icon": icon if icon.isdigit() else ""})
+        await menu.save(design | {"custom": custom})
+        note = "Button added."
+    return RedirectResponse(f"/admin/emoji/menu?message={quote(note)}", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/menu/remove", response_model=None)
+async def menu_remove(request: Request, button_id: int = Form(...)) -> Any:
+    await _require_admin(request)
+    menu = _services(request).menu
+    design = dict(await menu.get())
+    await menu.save(design | {"custom": [c for c in design.get("custom", []) if c["id"] != button_id]})
+    return RedirectResponse("/admin/emoji/menu?message=Button%20removed.", status_code=status.HTTP_303_SEE_OTHER)
