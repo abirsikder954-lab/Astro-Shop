@@ -49,6 +49,15 @@ def apply_html(text: str, mapping: dict[str, str], limit: int = 90) -> str:
     return "".join(part if index % 2 else pattern.sub(wrap, part) for index, part in enumerate(parts))
 
 
+def replace_text(text: str, pairs: list) -> str:
+    """Admin text changes; license keys, links and HTML tags are never altered."""
+    parts = _PROTECTED.split(text)
+    for index in range(0, len(parts), 2):
+        for old, new in pairs:
+            parts[index] = parts[index].replace(old, new.replace("<", "&lt;").replace(">", "&gt;"))
+    return "".join(parts)
+
+
 def split_button(text: str, mapping: dict[str, str]) -> tuple[str, str | None]:
     """A button that starts with a mapped emoji shows it as the button icon."""
     if mapping and text:

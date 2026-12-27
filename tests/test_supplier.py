@@ -35,7 +35,7 @@ _stub("pydantic", Field=lambda *a, **k: None, field_validator=lambda *a, **k: (l
 _stub("pydantic_settings", BaseSettings=object, SettingsConfigDict=dict)
 
 from app.services.catalog import check_mapping, parse_catalog, plan_import
-from app.services.emojis import apply_html, button_style, clean_emoji, clean_id, split_button
+from app.services.emojis import apply_html, button_style, clean_emoji, clean_id, replace_text, split_button
 from app.services.menu_design import rich_text
 from app.services.orders import OrderService
 from app.services.ranger import RangerError
@@ -104,6 +104,10 @@ class EmojiTests(unittest.TestCase):
                   "Cancel": "danger"}
         self.assertEqual({label: button_style(label) for label in wanted}, wanted)
         self.assertEqual(clean_emoji("\u2139\ufe0f"), "\u2139")
+
+    def test_text_changes_keep_keys(self):
+        out = replace_text("Old <code>Old</code>", [["Old", "New"]])
+        self.assertEqual(out, "New <code>Old</code>")
 
     def test_bad_input(self):
         for bad in ("", "abc", "<b>"):

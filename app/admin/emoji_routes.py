@@ -107,7 +107,7 @@ async def menu_save(request: Request) -> Any:
             "color": color if color in COLORS else default_color,
             "icon": icon if icon.isdigit() else "",
         }
-    await _services(request).menu.save({"buttons": buttons, "bubble": form.get("bubble") == "yes"})
+    await _services(request).menu.save(dict(await _services(request).menu.get()) | {"buttons": buttons, "bubble": form.get("bubble") == "yes"})
     await _log_admin(request, "menu_design_save", "menu", None)
     return RedirectResponse("/admin/emoji/menu?message=Saved.%20Send%20/start%20in%20the%20bot.",
                             status_code=status.HTTP_303_SEE_OTHER)

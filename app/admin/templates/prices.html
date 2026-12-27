@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Price Editor{% endblock %}
+{% block content %}
+<h1>💲 Price Editor</h1>
+{% if message %}<section class="panel"><span class="badge">{{ message }}</span></section>{% endif %}
+<form method="post" action="/admin/prices">
+  <section class="panel">
+    <label>Multiply all prices by (1 = no change, 1.1 = +10%, 0.9 = −10%)<input name="factor" value="1" inputmode="decimal"></label>
+    <label><input type="checkbox" name="confirm" value="yes" style="width:auto"> Yes, change every price by this multiplier</label>
+  </section>
+  <section class="panel">
+    <table>{% for p in rows %}
+      <tr><td>{{ p.name }}<br><span class="muted">{{ p.variant_name or (p.duration_days ~ " days") }}</span></td><td><input name="p_{{ p.id }}" value="{{ p.price }}" inputmode="decimal"></td></tr>{% endfor %}
+    </table>
+  </section>
+  <button>💾 Save prices</button>
+</form>
+{% endblock %}

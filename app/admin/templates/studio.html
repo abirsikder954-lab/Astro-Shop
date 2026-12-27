@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Emoji &amp; Text Studio{% endblock %}
+{% block content %}
+<h1>🖌 Emoji &amp; Text Studio</h1>
+{% if message %}<section class="panel"><span class="badge">{{ message }}</span></section>{% endif %}
+<form method="post" action="/admin/studio">
+  <section class="panel">
+    <h2>Change any text on any screen</h2>
+    <p class="muted">One per line: old text =&gt; new text. It applies to messages and inline buttons.</p>
+    <textarea name="replace" rows="6" placeholder="Secure Payment => 100% Secure Payment">{% for old, new in replacements %}{{ old }} => {{ new }}
+{% endfor %}</textarea>
+  </section>
+  <section class="panel">
+    <h2>All emoji ({{ emojis|length }})</h2>
+    <p class="muted">Paste a premium emoji ID next to an emoji. Empty = normal emoji.</p>
+    <table>{% for e in emojis %}
+      <tr><td style="font-size:1.5em">{{ e }}</td><td><input name="e_{{ e }}" inputmode="numeric" value="{{ saved.get(e, '') }}" placeholder="Premium ID"></td></tr>{% endfor %}
+    </table>
+  </section>
+  <button>💾 Save all</button>
+</form>
+{% endblock %}

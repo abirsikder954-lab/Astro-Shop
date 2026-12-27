@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from app.bot.premium_emoji import PremiumEmojiMiddleware
 from app.admin.emoji_routes import router as emoji_router
 from app.admin.routes import router as admin_router
+from app.admin.studio_routes import router as studio_router
 from app.admin.supplier_routes import router as supplier_router
 from app.bot.dispatcher import build_dispatcher
 from app.core.config import get_settings
@@ -88,6 +89,7 @@ app.state.settings = settings
 app.include_router(admin_router)
 app.include_router(supplier_router)
 app.include_router(emoji_router)
+app.include_router(studio_router)
 
 
 @app.get("/health")

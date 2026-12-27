@@ -9,9 +9,26 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import InlineKeyboardMarkup
 
 from app.bot.menu_design import redesign, send_in_bubble
-from app.services.emojis import apply_html, button_style, split_button
+from app.services.emojis import apply_html, button_style, replace_text, split_button
 
 logger = logging.getLogger(__name__)
+
+
+def rewrite(method: Any, pairs: list) -> Any:
+    """Apply the admin's "old => new" text changes."""
+    if not pairs:
+        return method
+    updates: dict[str, Any] = {}
+    for field in ("text", "caption"):
+        value = getattr(method, field, None)
+        if isinstance(value, str) and not getattr(method, "entities", None):
+            updates[field] = replace_text(value, pairs)
+    markup = getattr(method, "reply_markup", None)
+    if isinstance(markup, InlineKeyboardMarkup):
+        updates["reply_markup"] = InlineKeyboardMarkup(inline_keyboard=[
+            [b.model_copy(update={"text": replace_text(b.text, pairs) or b.text}) for b in row]
+            for row in markup.inline_keyboard])
+    return method.model_copy(update=updates) if updates else method
 
 
 def decorate(method: Any, mapping: dict[str, str]) -> Any:
@@ -58,7 +75,7 @@ class PremiumEmojiMiddleware(BaseRequestMiddleware):
     async def __call__(self, make_request: Any, bot: Any, method: Any) -> Any:
         try:
             design = await self.menu.get()
-            decorated = decorate(redesign(method, design), await self.emojis.mapping())
+            decorated = decorate(rewrite(redesign(method, design), design.get("replace", [])), await self.emojis.mapping())
         except Exception as exc:  # emoji must never stop a message
             logger.warning("PREMIUM_EMOJI_SKIPPED error=%s", type(exc).__name__ if not isinstance(exc, ValueError) else exc)
             decorated, design = method, {}
