@@ -1311,7 +1311,7 @@ async def buy_with_coupon(message: Message, state: FSMContext, db_user: dict, se
         order = await services.orders.buy_product(
             db_user["id"],
             int(product_id),
-            quantity=1,
+            quantity=int(data.get("quantity") or 1),
             coupon_code=message.text,
             order_source=str(data.get("order_source") or "normal"),
             expected_subtotal=(

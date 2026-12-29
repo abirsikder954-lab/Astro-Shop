@@ -85,7 +85,7 @@ async def prices(request: Request, message: str = "") -> Any:
     if not _is_admin_session(request):
         return _redirect_login()
     rows = await _services(request).db.fetch(
-        "SELECT id, name, variant_name, duration_days, price FROM products WHERE is_active "
+        "SELECT id, name, variant_name, duration_days, price, is_active FROM products "
         "ORDER BY lower(name), duration_days, id")
     return templates.TemplateResponse(request, "prices.html", _ctx(request, rows=rows, message=message))
 
@@ -101,7 +101,7 @@ async def prices_save(request: Request) -> Any:
         if not factor.is_finite() or factor <= 0 or (factor != 1 and form.get("confirm") != "yes"):
             return _go("prices", "Nothing changed: enter a positive multiplier and tick the box.")
         async with services.db.transaction() as conn:
-            for row in await conn.fetch("SELECT id, price FROM products WHERE is_active FOR UPDATE"):
+            for row in await conn.fetch("SELECT id, price FROM products FOR UPDATE"):
                 raw = str(form.get(f"p_{row['id']}") or "").strip()
                 if not raw:
                     continue
@@ -116,3 +116,55 @@ async def prices_save(request: Request) -> Any:
     await services.products._invalidate_products()
     await _log_admin(request, "bulk_price_update", "product", None, {"changed": changed, "factor": str(factor)})
     return _go("prices", f"{changed} price(s) updated.")
+
+
+@router.post("/prices/toggle", response_model=None)
+async def toggle_products(request: Request) -> Any:
+    await _require_admin(request)
+    services = _services(request)
+    form = await request.form()
+    ids = [int(v) for v in form.getlist("sel") if str(v).isdigit()]
+    enable = form.get("action") == "enable"
+    if not ids:
+        return _go("prices", "Select at least one product.")
+    changed = 0
+    async with services.db.transaction() as conn:
+        for product_id in ids:
+            # Never enable a second package on a supplier plan that is already live.
+            done = await conn.fetchval(
+                """UPDATE products p SET is_active=$2, updated_at=now() WHERE p.id=$1 AND p.is_active<>$2
+                   AND (NOT $2 OR p.ranger_plan_id IS NULL OR NOT EXISTS (SELECT 1 FROM products o
+                        WHERE o.ranger_plan_id=p.ranger_plan_id AND o.is_active AND o.id<>p.id))
+                   RETURNING id""", product_id, enable)
+            changed += 1 if done else 0
+    await services.products._invalidate_products()
+    await _log_admin(request, "bulk_enable" if enable else "bulk_disable", "product", None, {"ids": ids})
+    return _go("prices", f"{changed} product(s) {'enabled' if enable else 'disabled'}.")
+
+
+@router.post("/studio/pack", response_model=None)
+async def apply_pack(request: Request) -> Any:
+    """Give every bot emoji its premium version from one emoji pack."""
+    await _require_admin(request)
+    services = _services(request)
+    form = await request.form()
+    name = str(form.get("pack") or "").strip().rstrip("/").rsplit("/", 1)[-1]
+    try:
+        pack = await request.app.state.bot.get_sticker_set(name)
+    except Exception:
+        return _go("studio", "Pack not found. Paste the link like https://t.me/addemoji/NAME")
+    wanted = {e.replace("\ufe0f", "") for e in bot_emojis()}
+    existing = {i["emoji"] for i in await services.emojis.all()}
+    done: set[str] = set()
+    for sticker in pack.stickers:
+        key = (sticker.emoji or "").replace("\ufe0f", "")
+        if key not in wanted or key in done or not sticker.custom_emoji_id:
+            continue
+        if key in existing and form.get("overwrite") != "yes":
+            continue
+        try:
+            await services.emojis.save(key, sticker.custom_emoji_id)
+        except ValueError:
+            continue
+        done.add(key)
+    return _go("studio", f"{len(done)} emoji set from the pack. {len(wanted - done - existing)} still normal.")

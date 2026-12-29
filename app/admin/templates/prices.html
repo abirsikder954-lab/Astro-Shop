@@ -9,8 +9,13 @@
     <label><input type="checkbox" name="confirm" value="yes" style="width:auto"> Yes, change every price by this multiplier</label>
   </section>
   <section class="panel">
+    <div class="actions">
+      <label><input type="checkbox" onclick="document.querySelectorAll('input[name=sel]').forEach(b => b.checked = this.checked)"> Select all</label>
+      <button formaction="/admin/prices/toggle" name="action" value="enable">✅ Enable selected</button>
+      <button class="danger" formaction="/admin/prices/toggle" name="action" value="disable">⛔ Disable selected</button>
+    </div>
     <table>{% for p in rows %}
-      <tr><td>{{ p.name }}<br><span class="muted">{{ p.variant_name or (p.duration_days ~ " days") }}</span></td><td><input name="p_{{ p.id }}" value="{{ p.price }}" inputmode="decimal"></td></tr>{% endfor %}
+      <tr><td><input type="checkbox" name="sel" value="{{ p.id }}"> <span class="badge {{ '' if p.is_active else 'off' }}">{{ "On" if p.is_active else "Off" }}</span></td><td>{{ p.name }}<br><span class="muted">{{ p.variant_name or (p.duration_days ~ " days") }}</span></td><td><input name="p_{{ p.id }}" value="{{ p.price }}" inputmode="decimal"></td></tr>{% endfor %}
     </table>
   </section>
   <button>💾 Save prices</button>

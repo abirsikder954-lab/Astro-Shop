@@ -3,6 +3,14 @@
 {% block content %}
 <h1>🖌 Emoji &amp; Text Studio</h1>
 {% if message %}<section class="panel"><span class="badge">{{ message }}</span></section>{% endif %}
+<section class="panel">
+  <h2>⚡ One-click premium</h2>
+  <form method="post" action="/admin/studio/pack">
+    <label>Emoji pack link<input name="pack" placeholder="https://t.me/addemoji/NAME" required></label>
+    <label><input type="checkbox" name="overwrite" value="yes"> Also replace IDs I already saved</label>
+    <button>Apply to all emoji</button>
+  </form>
+</section>
 <form method="post" action="/admin/studio">
   <section class="panel">
     <h2>Change any text on any screen</h2>
